@@ -11,7 +11,7 @@ from flask import (Blueprint, current_app, flash, redirect, render_template, req
 
 from ml.constants import REQUIRED_IMPORT_COLUMNS
 from ml.preprocessing import list_sheets, missing_columns, read_dataset, validate_records
-from models import kerusakan_repo
+from models import file_repo, kerusakan_repo
 
 from .utils import admin_required, current_user_id, validate_import_file
 
@@ -25,7 +25,14 @@ def _folder():
     return folder
 
 
+def _result_name(token: str) -> str:
+    return f"import_{token}.json"
+
+
 def _cleanup_old(max_age=86400):
+    # pratinjau import disimpan di database (tabel_file) agar tetap ada walau request berikutnya
+    # ditangani server lain (Vercel/serverless); file upload mentah hanya dipakai dalam satu request.
+    file_repo.delete_older_than("import", max_age // 3600)
     now = time.time()
     for name in os.listdir(_folder()):
         path = os.path.join(_folder(), name)
@@ -44,15 +51,13 @@ def _token_files(token: str):
 def _load_result(token: str | None):
     if not token or not TOKEN_RE.match(token):
         return None
-    path = os.path.join(_folder(), f"{token}.json")
-    if not os.path.exists(path):
-        return None
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    f = file_repo.get(_result_name(token))
+    return json.loads(f["isi"]) if f else None
 
 
 def _discard(token: str | None):
     if token and TOKEN_RE.match(token):
+        file_repo.delete(_result_name(token))
         for p in _token_files(token):
             try:
                 os.remove(p)
@@ -118,9 +123,8 @@ def unggah():
         "total": len(df), "valid": valid, "invalid": invalid,
         "berlabel": sum(1 for v in valid if v["prioritas"]),
     }
-    with open(os.path.join(_folder(), f"{token}.json"), "w", encoding="utf-8") as f:
-        json.dump(result, f)
     os.remove(path)
+    file_repo.put(_result_name(token), "import", "application/json", json.dumps(result).encode("utf-8"))
     session["import_token"] = token
     return redirect(url_for("import_data.pratinjau"))
 

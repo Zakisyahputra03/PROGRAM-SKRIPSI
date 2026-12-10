@@ -11,6 +11,14 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # ENV_FILE memungkinkan memakai file konfigurasi lain, mis. .env.aiven untuk database online
 load_dotenv(os.path.join(BASE_DIR, os.getenv("ENV_FILE", ".env")))
 
+# Vercel mengisi VERCEL=1 otomatis. Di sana disk hanya-baca kecuali /tmp, dan aplikasi
+# berjalan di belakang proxy HTTPS, sehingga beberapa nilai bawaan disesuaikan.
+ON_VERCEL = bool(os.getenv("VERCEL"))
+WRITABLE_DIR = os.path.join(tempfile.gettempdir(), "siprija") if ON_VERCEL else BASE_DIR
+for _key, _value in (("LOG_TO_STDOUT", "1"), ("BEHIND_PROXY", "1"), ("SESSION_COOKIE_SECURE", "1")):
+    if ON_VERCEL:
+        os.environ.setdefault(_key, _value)
+
 
 class Config:
     SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
@@ -39,11 +47,11 @@ class Config:
     FOTO_MAX_BYTES = 2 * 1024 * 1024         # foto maks 2 MB
     IMPORT_MAX_ROWS = 5000
 
-    UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
-    FOTO_FOLDER = os.path.join(BASE_DIR, "uploads", "foto")
-    IMPORT_FOLDER = os.path.join(BASE_DIR, "uploads", "import")
-    MODEL_FOLDER = os.path.join(BASE_DIR, "ml", "saved_models")
-    LOG_FOLDER = os.path.join(BASE_DIR, "logs")
+    UPLOAD_FOLDER = os.path.join(WRITABLE_DIR, "uploads")
+    FOTO_FOLDER = os.path.join(WRITABLE_DIR, "uploads", "foto")
+    IMPORT_FOLDER = os.path.join(WRITABLE_DIR, "uploads", "import")
+    MODEL_FOLDER = os.path.join(WRITABLE_DIR, "ml", "saved_models")
+    LOG_FOLDER = os.path.join(WRITABLE_DIR, "logs")
 
     PER_PAGE = 10
     INSTANSI = "Dinas Pekerjaan Umum dan Penataan Ruang Kota Padang"

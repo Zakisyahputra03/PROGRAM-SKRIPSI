@@ -117,7 +117,8 @@ def detect_header_row(raw: pd.DataFrame, max_scan: int = 30) -> int | None:
 
 def list_sheets(path) -> list[str]:
     try:
-        return pd.ExcelFile(path).sheet_names
+        with pd.ExcelFile(path) as xls:  # tutup file agar bisa dihapus (Windows)
+            return xls.sheet_names
     except Exception:
         return []
 

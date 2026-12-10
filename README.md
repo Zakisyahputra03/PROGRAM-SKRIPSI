@@ -104,8 +104,11 @@ Buka <http://127.0.0.1:5000>. Alternatif: `flask --app app run`.
 | petugas | petugas123 | user |
 
 ### g. Hosting (online)
-Panduan langkah demi langkah untuk Render (gratis) + MySQL Aiven (gratis):
-[docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md). Model `.pkl` & foto disimpan di database (`tabel_file`);
+Panduan langkah demi langkah (database MySQL di Aiven, gratis):
+- Vercel: [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md)
+- Render: [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)
+
+Model `.pkl`, foto & pratinjau import disimpan di database (`tabel_file`);
 untuk database lokal lama jalankan sekali `python scripts/migrate_db.py`.
 
 ## 3. Fitur

@@ -19,3 +19,8 @@ def get(nama_file: str) -> dict | None:
 
 def delete(nama_file: str) -> int:
     return execute("DELETE FROM tabel_file WHERE nama_file = :n", {"n": nama_file})
+
+
+def delete_older_than(jenis: str, hours: int) -> int:
+    return execute("DELETE FROM tabel_file WHERE jenis = :j AND created_at < NOW() - INTERVAL :h HOUR",
+                   {"j": jenis, "h": hours})
