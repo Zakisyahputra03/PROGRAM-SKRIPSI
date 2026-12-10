@@ -75,7 +75,7 @@
 
 **Deployments** → deployment teratas → menu **⋯** → **Redeploy**.
 
-Buka `https://program-skripsi-zeta.vercel.app`, login dengan `admin` / `admin123`, lalu ganti password.
+Buka `https://siprija.vercel.app`, login dengan `admin` / `admin123`, lalu ganti password.
 
 ---
 
