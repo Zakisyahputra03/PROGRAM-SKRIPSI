@@ -109,6 +109,39 @@ def _register_errors(app):
         return render(500, "Kesalahan sistem", "Terjadi kesalahan pada server. Silakan coba lagi atau hubungi admin.")
 
 
+def _hosting_config_problems() -> list[str]:
+    """Pengaturan wajib di hosting serverless (Vercel) yang belum diisi."""
+    if not os.getenv("VERCEL"):
+        return []
+    problems = []
+    if not os.getenv("SECRET_KEY"):
+        problems.append("SECRET_KEY")
+    if not os.getenv("DATABASE_URL") and not os.getenv("DB_HOST"):
+        problems.append("DATABASE_URL")
+    if "[YOUR-PASSWORD]" in os.getenv("DATABASE_URL", "") and not os.getenv("DB_PASSWORD"):
+        problems.append("DB_PASSWORD")
+    return problems
+
+
+def _register_hosting_check(app):
+    """Di Vercel, tanpa SECRET_KEY setiap server memakai kunci acak berbeda sehingga login selalu
+    gagal ("Token keamanan tidak valid"). Tampilkan penyebabnya dengan jelas daripada error membingungkan."""
+    problems = _hosting_config_problems()
+    if not problems:
+        return
+    app.logger.error("Environment variable belum diisi di Vercel: %s", ", ".join(problems))
+
+    @app.before_request
+    def config_missing():
+        if request.endpoint == "static":
+            return None
+        return render_template(
+            "errors/error.html", code=500, title="Pengaturan hosting belum lengkap",
+            message=("Environment variable berikut belum diisi di Vercel: " + ", ".join(problems) +
+                     ". Isi di Vercel > Settings > Environment Variables, lalu Redeploy "
+                     "(lihat docs/DEPLOY_VERCEL.md).")), 500
+
+
 def _register_template_helpers(app):
     @app.context_processor
     def inject():
@@ -166,6 +199,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     _setup_logging(app)
     if not os.getenv("SECRET_KEY") and not app.config.get("TESTING"):
         app.logger.warning("SECRET_KEY belum diatur di .env - sesi akan hilang setiap server restart.")
+    _register_hosting_check(app)
     csrf.init_app(app)
     db.init_engine(app.config["DATABASE_URL"], Config.db_connect_args())
     if os.getenv("BEHIND_PROXY", "0") == "1":
