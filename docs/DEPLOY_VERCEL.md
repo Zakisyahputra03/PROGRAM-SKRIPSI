@@ -25,7 +25,7 @@
    ```
 
    Pakai **Transaction pooler** (port **6543**), bukan *Direct connection*, karena Vercel tidak bisa
-   memakai koneksi langsung. Biarkan teks `[YOUR-PASSWORD]` apa adanya: aplikasi menggantinya
+   memakai koneksi langsung. Biarkan teks `[YOUR-PASSWORD]` (atau `[YOUR-DATABASE-PASSWORD]`) apa adanya: aplikasi menggantinya
    otomatis dengan `DB_PASSWORD`.
 
 ## 2. Isi database Supabase dari laptop (sekali saja)
@@ -68,7 +68,7 @@
    | Key | Value |
    |---|---|
    | `SECRET_KEY` | hasil perintah di atas (**wajib**; kalau kosong, login akan terus terlempar keluar) |
-   | `DATABASE_URL` | URI Transaction pooler dari langkah 1 (dengan `[YOUR-PASSWORD]` apa adanya) |
+   | `DATABASE_URL` | URI Transaction pooler dari langkah 1 (dengan `[YOUR-PASSWORD]` / `[YOUR-DATABASE-PASSWORD]` apa adanya) |
    | `DB_PASSWORD` | password database Supabase |
 
 ## 4. Deploy ulang

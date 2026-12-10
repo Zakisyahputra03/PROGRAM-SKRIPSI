@@ -15,7 +15,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy.exc import OperationalError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import Config
+from config import PASSWORD_PLACEHOLDER, Config
 from ml import constants as C
 from models import db
 
@@ -118,7 +118,7 @@ def _hosting_config_problems() -> list[str]:
         problems.append("SECRET_KEY")
     if not os.getenv("DATABASE_URL") and not os.getenv("DB_HOST"):
         problems.append("DATABASE_URL")
-    if "[YOUR-PASSWORD]" in os.getenv("DATABASE_URL", "") and not os.getenv("DB_PASSWORD"):
+    if PASSWORD_PLACEHOLDER.search(os.getenv("DATABASE_URL", "")) and not os.getenv("DB_PASSWORD"):
         problems.append("DB_PASSWORD")
     return problems
 

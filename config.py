@@ -1,5 +1,6 @@
 """Konfigurasi aplikasi. Nilai dibaca dari file .env (lihat .env.example)."""
 import os
+import re
 import secrets
 import tempfile
 from datetime import timedelta
@@ -8,6 +9,8 @@ from urllib.parse import quote_plus
 from dotenv import load_dotenv
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# Penanda password di connection string Supabase, mis. [YOUR-PASSWORD] / [YOUR-DATABASE-PASSWORD]
+PASSWORD_PLACEHOLDER = re.compile(r"\[YOUR-[A-Z-]*PASSWORD\]")
 # ENV_FILE memungkinkan memakai file konfigurasi lain, mis. .env.supabase untuk database online
 load_dotenv(os.path.join(BASE_DIR, os.getenv("ENV_FILE", ".env")))
 
@@ -34,8 +37,8 @@ class Config:
     DB_SSL_CA = os.getenv("DB_SSL_CA", "").strip()
     DB_SSL = os.getenv("DB_SSL", "0") == "1"
     # PostgreSQL (mis. Supabase): isi DATABASE_URL = postgresql://user:password@host:port/dbname
-    # Jika diisi, DB_HOST/DB_PORT/DB_USER/DB_NAME diabaikan. Teks [YOUR-PASSWORD] di URL
-    # (format bawaan Supabase) otomatis diganti dengan DB_PASSWORD.
+    # Jika diisi, DB_HOST/DB_PORT/DB_USER/DB_NAME diabaikan. Teks [YOUR-PASSWORD] atau
+    # [YOUR-DATABASE-PASSWORD] di URL (format bawaan Supabase) otomatis diganti dengan DB_PASSWORD.
     DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
     # Sesi: timeout 30 menit tanpa aktivitas
@@ -68,9 +71,7 @@ class Config:
 
     @classmethod
     def _postgres_url(cls) -> str:
-        url = cls.DATABASE_URL
-        if "[YOUR-PASSWORD]" in url:
-            url = url.replace("[YOUR-PASSWORD]", quote_plus(cls.DB_PASSWORD))
+        url = PASSWORD_PLACEHOLDER.sub(lambda _: quote_plus(cls.DB_PASSWORD), cls.DATABASE_URL)
         scheme, rest = url.split("://", 1)
         if "+" not in scheme:
             scheme = "postgresql+psycopg2"

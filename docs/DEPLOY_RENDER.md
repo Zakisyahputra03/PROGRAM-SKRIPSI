@@ -16,7 +16,7 @@ Jika database Supabase sudah terisi (misalnya sudah dipakai untuk Vercel), lewat
 
    | Variabel | Isi |
    |---|---|
-   | `DATABASE_URL` | URI Transaction pooler Supabase (dengan `[YOUR-PASSWORD]` apa adanya) |
+   | `DATABASE_URL` | URI Transaction pooler Supabase (dengan `[YOUR-PASSWORD]` / `[YOUR-DATABASE-PASSWORD]` apa adanya) |
    | `DB_PASSWORD` | password database Supabase |
 
    `SECRET_KEY` dan pengaturan lain sudah diisi otomatis oleh `render.yaml`.
