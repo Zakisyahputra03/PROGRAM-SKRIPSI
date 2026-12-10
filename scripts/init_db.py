@@ -17,6 +17,13 @@ sys.path.insert(0, BASE)
 from config import Config  # noqa: E402
 
 
+def _skip_statement(sql: str) -> bool:
+    """Lewati CREATE DATABASE / USE di file .sql: database tujuan diambil dari DB_NAME (.env),
+    karena di hosting (mis. PythonAnywhere) nama database berbeda, mis. 'username$siprija'."""
+    head = sql.lstrip().upper()
+    return head.startswith("CREATE DATABASE") or head.startswith("USE ")
+
+
 def run_sql_file(conn, path):
     with open(path, encoding="utf-8") as f:
         sql = f.read()
@@ -26,14 +33,33 @@ def run_sql_file(conn, path):
             continue
         stmt.append(line)
         if line.rstrip().endswith(";"):
-            conn.exec_driver_sql("\n".join(stmt).replace("%", "%%"))
-            stmt, count = [], count + 1
+            full = "\n".join(stmt)
+            stmt = []
+            if _skip_statement(full):
+                continue
+            conn.exec_driver_sql(full.replace("%", "%%"))
+            count += 1
     return count
 
 
+def ensure_database():
+    """Buat database jika belum ada (lokal/XAMPP). Di hosting yang tidak mengizinkan
+    CREATE DATABASE, database dibuat lewat panel hosting dan langkah ini dilewati."""
+    engine = create_engine(Config.database_url(with_db=False), future=True)
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"CREATE DATABASE IF NOT EXISTS `{Config.DB_NAME}` "
+                "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+    except Exception as e:  # noqa: BLE001 - tidak punya hak CREATE DATABASE
+        print(f"Lewati pembuatan database ({e.__class__.__name__}); memakai database '{Config.DB_NAME}' yang sudah ada.")
+    finally:
+        engine.dispose()
+
+
 def main():
-    server_url = Config.database_url(with_db=False)
-    engine = create_engine(server_url, future=True)
+    ensure_database()
+    engine = create_engine(Config.database_url(), future=True)
     with engine.begin() as conn:
         n1 = run_sql_file(conn, os.path.join(BASE, "database", "schema.sql"))
         n2 = run_sql_file(conn, os.path.join(BASE, "database", "seed.sql"))

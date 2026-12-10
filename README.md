@@ -103,6 +103,10 @@ Buka <http://127.0.0.1:5000>. Alternatif: `flask --app app run`.
 | admin | admin123 | admin |
 | petugas | petugas123 | user |
 
+### g. Hosting (online)
+Panduan langkah demi langkah untuk PythonAnywhere (gratis, sudah termasuk MySQL):
+[docs/DEPLOY_PYTHONANYWHERE.md](docs/DEPLOY_PYTHONANYWHERE.md). Entry point WSGI: `wsgi.py`.
+
 ## 3. Fitur
 
 | Menu | Admin | User |
