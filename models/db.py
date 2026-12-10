@@ -10,9 +10,10 @@ from sqlalchemy import create_engine, text
 _engine = None
 
 
-def init_engine(url: str):
+def init_engine(url: str, connect_args: dict | None = None):
     global _engine
-    _engine = create_engine(url, pool_pre_ping=True, pool_recycle=1800, pool_size=5, future=True)
+    _engine = create_engine(url, pool_pre_ping=True, pool_recycle=1800, pool_size=5, future=True,
+                            connect_args=connect_args or {})
     return _engine
 
 

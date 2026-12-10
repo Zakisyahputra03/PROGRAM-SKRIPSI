@@ -1,13 +1,15 @@
 """Konfigurasi aplikasi. Nilai dibaca dari file .env (lihat .env.example)."""
 import os
 import secrets
+import tempfile
 from datetime import timedelta
 from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(BASE_DIR, ".env"))
+# ENV_FILE memungkinkan memakai file konfigurasi lain, mis. .env.aiven untuk database online
+load_dotenv(os.path.join(BASE_DIR, os.getenv("ENV_FILE", ".env")))
 
 
 class Config:
@@ -18,6 +20,11 @@ class Config:
     DB_USER = os.getenv("DB_USER", "root")
     DB_PASSWORD = os.getenv("DB_PASSWORD", "")
     DB_NAME = os.getenv("DB_NAME", "siprija")
+    # SSL ke MySQL (wajib untuk database online seperti Aiven):
+    #   DB_SSL_CA = isi sertifikat CA (teks -----BEGIN CERTIFICATE-----...) atau path file .pem
+    #   DB_SSL=1  = koneksi terenkripsi tanpa verifikasi sertifikat (jika DB_SSL_CA tidak diisi)
+    DB_SSL_CA = os.getenv("DB_SSL_CA", "").strip()
+    DB_SSL = os.getenv("DB_SSL", "0") == "1"
 
     # Sesi: timeout 30 menit tanpa aktivitas
     PERMANENT_SESSION_LIFETIME = timedelta(minutes=int(os.getenv("SESSION_TIMEOUT_MINUTES", "30")))
@@ -48,3 +55,18 @@ class Config:
         url = (f"mysql+pymysql://{quote_plus(cls.DB_USER)}:{quote_plus(cls.DB_PASSWORD)}"
                f"@{cls.DB_HOST}:{cls.DB_PORT}")
         return f"{url}/{cls.DB_NAME}?charset=utf8mb4" if with_db else f"{url}/?charset=utf8mb4"
+
+    @classmethod
+    def db_connect_args(cls) -> dict:
+        """Argumen koneksi PyMySQL (SSL) untuk create_engine(..., connect_args=...)."""
+        ca = cls.DB_SSL_CA
+        if ca:
+            if "BEGIN CERTIFICATE" in ca:  # isi sertifikat ditempel langsung di environment variable
+                path = os.path.join(tempfile.gettempdir(), "siprija-db-ca.pem")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(ca.replace("\\n", "\n") + "\n")
+                ca = path
+            return {"ssl": {"ca": ca}}
+        if cls.DB_SSL:
+            return {"ssl": {"check_hostname": False, "verify_mode": "none"}}
+        return {}

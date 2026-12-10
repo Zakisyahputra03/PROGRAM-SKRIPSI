@@ -19,7 +19,7 @@ PROGRAM-SKRIPSI/
 ├── .env.example            # contoh konfigurasi -> salin menjadi .env
 ├── data/                   # dataset Excel (sumber seed)
 ├── database/
-│   ├── schema.sql          # skema 5 tabel + index + foreign key
+│   ├── schema.sql          # skema 6 tabel + index + foreign key
 │   └── seed.sql            # 2 akun awal, 100 ruas, 100 data kerusakan berlabel
 ├── scripts/
 │   ├── generate_seed.py    # membuat seed.sql dari file Excel
@@ -104,8 +104,9 @@ Buka <http://127.0.0.1:5000>. Alternatif: `flask --app app run`.
 | petugas | petugas123 | user |
 
 ### g. Hosting (online)
-Panduan langkah demi langkah untuk PythonAnywhere (gratis, sudah termasuk MySQL):
-[docs/DEPLOY_PYTHONANYWHERE.md](docs/DEPLOY_PYTHONANYWHERE.md). Entry point WSGI: `wsgi.py`.
+Panduan langkah demi langkah untuk Render (gratis) + MySQL Aiven (gratis):
+[docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md). Model `.pkl` & foto disimpan di database (`tabel_file`);
+untuk database lokal lama jalankan sekali `python scripts/migrate_db.py`.
 
 ## 3. Fitur
 

@@ -6,10 +6,10 @@ import pandas as pd
 from flask import current_app
 from sqlalchemy import text
 
-from ml.predictor import load_bundle
-from ml.trainer import save_bundle, train_naive_bayes
+from ml.predictor import cached_bundle, load_bundle, load_bundle_bytes
+from ml.trainer import bundle_to_bytes, new_model_filename, train_naive_bayes
 
-from . import kerusakan_repo
+from . import file_repo, kerusakan_repo
 from .db import execute, fetch_all, fetch_one, transaction
 
 
@@ -43,7 +43,16 @@ def model_path(row) -> str:
 
 
 def load_model_bundle(row):
-    return load_bundle(model_path(row))
+    """Muat model dari tabel_file (database). Model lama yang masih berupa file di
+    ml/saved_models/ tetap bisa dimuat dari disk."""
+    nama = os.path.basename(row["path_file_model"])
+    bundle = cached_bundle(nama)
+    if bundle is not None:
+        return bundle
+    f = file_repo.get(nama)
+    if f:
+        return load_bundle_bytes(nama, f["isi"])
+    return load_bundle(model_path(row))  # FileNotFoundError bila tidak ada di disk juga
 
 
 def set_active(id_model: int):
@@ -57,7 +66,8 @@ def train_and_store(rasio: str, nama: str, deskripsi: str, id_user, aktifkan: bo
     if not rows:
         raise ValueError("Belum ada data kerusakan berlabel untuk training.")
     bundle, hasil = train_naive_bayes(pd.DataFrame(rows), rasio=rasio)
-    fname = save_bundle(bundle, current_app.config["MODEL_FOLDER"])
+    fname = new_model_filename()
+    file_repo.put(fname, "model", "application/octet-stream", bundle_to_bytes(bundle))
     pk, mac = hasil["per_kelas"], hasil["macro"]
     detail = {k: hasil[k] for k in ("rasio", "random_state", "preprocessing", "prior",
                                     "jumlah_per_kelas_training", "parameter_gaussian",

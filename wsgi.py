@@ -1,6 +1,6 @@
-"""Entry point WSGI untuk hosting (PythonAnywhere, gunicorn, dll.).
+"""Entry point WSGI untuk hosting (Render/gunicorn).
 
-PythonAnywhere : isi file WSGI di tab "Web" -> lihat docs/DEPLOY_PYTHONANYWHERE.md
+Render         : lihat render.yaml dan docs/DEPLOY_RENDER.md
 gunicorn       : gunicorn wsgi:application
 """
 import os

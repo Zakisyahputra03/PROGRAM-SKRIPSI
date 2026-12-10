@@ -196,17 +196,26 @@ def validate_image(storage, errors: list):
     return "jpg" if ext == "jpeg" else ext
 
 
+IMAGE_MIME = {"jpg": "image/jpeg", "png": "image/png"}
+
+
 def save_image(storage, ext: str) -> str:
+    """Simpan foto ke tabel_file (database) dan return nama filenya."""
+    from models import file_repo
     name = f"{uuid.uuid4().hex}.{ext}"
-    os.makedirs(current_app.config["FOTO_FOLDER"], exist_ok=True)
-    storage.save(os.path.join(current_app.config["FOTO_FOLDER"], name))
+    storage.stream.seek(0)
+    file_repo.put(name, "foto", IMAGE_MIME.get(ext, "application/octet-stream"), storage.stream.read())
     return name
 
 
 def remove_image(name: str | None):
     if not name:
         return
-    path = os.path.join(current_app.config["FOTO_FOLDER"], os.path.basename(name))
+    from models import file_repo
+    name = os.path.basename(name)
+    file_repo.delete(name)
+    # foto lama (sebelum pindah ke database) masih berupa file di uploads/foto
+    path = os.path.join(current_app.config["FOTO_FOLDER"], name)
     try:
         if os.path.exists(path):
             os.remove(path)

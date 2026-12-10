@@ -19,7 +19,7 @@ from config import Config  # noqa: E402
 
 def _skip_statement(sql: str) -> bool:
     """Lewati CREATE DATABASE / USE di file .sql: database tujuan diambil dari DB_NAME (.env),
-    karena di hosting (mis. PythonAnywhere) nama database berbeda, mis. 'username$siprija'."""
+    karena di hosting nama database bisa berbeda (mis. Aiven: 'defaultdb')."""
     head = sql.lstrip().upper()
     return head.startswith("CREATE DATABASE") or head.startswith("USE ")
 
@@ -45,7 +45,8 @@ def run_sql_file(conn, path):
 def ensure_database():
     """Buat database jika belum ada (lokal/XAMPP). Di hosting yang tidak mengizinkan
     CREATE DATABASE, database dibuat lewat panel hosting dan langkah ini dilewati."""
-    engine = create_engine(Config.database_url(with_db=False), future=True)
+    engine = create_engine(Config.database_url(with_db=False), future=True,
+                           connect_args=Config.db_connect_args())
     try:
         with engine.begin() as conn:
             conn.exec_driver_sql(
@@ -59,7 +60,7 @@ def ensure_database():
 
 def main():
     ensure_database()
-    engine = create_engine(Config.database_url(), future=True)
+    engine = create_engine(Config.database_url(), future=True, connect_args=Config.db_connect_args())
     with engine.begin() as conn:
         n1 = run_sql_file(conn, os.path.join(BASE, "database", "schema.sql"))
         n2 = run_sql_file(conn, os.path.join(BASE, "database", "seed.sql"))

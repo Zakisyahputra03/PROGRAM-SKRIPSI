@@ -1,6 +1,7 @@
 """Prediksi dan penjelasan perhitungan Gaussian Naive Bayes."""
 from __future__ import annotations
 
+import io
 import math
 import os
 import threading
@@ -28,6 +29,21 @@ def load_bundle(path: str) -> dict:
         bundle = joblib.load(path)
         _cache[path] = (mtime, bundle)
         return bundle
+
+
+def cached_bundle(key: str) -> dict | None:
+    """Bundle yang sudah pernah dimuat dari database (file model tidak pernah diubah setelah dibuat)."""
+    with _lock:
+        hit = _cache.get("db:" + key)
+        return hit[1] if hit else None
+
+
+def load_bundle_bytes(key: str, data: bytes) -> dict:
+    """Muat bundle dari isi file .pkl yang disimpan di database, lalu simpan di cache."""
+    bundle = joblib.load(io.BytesIO(data))
+    with _lock:
+        _cache["db:" + key] = (0.0, bundle)
+    return bundle
 
 
 def _to_frame(records: list[dict]) -> pd.DataFrame:

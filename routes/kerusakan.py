@@ -1,12 +1,12 @@
 """CRUD data kerusakan (terhubung ke ruas jalan) + foto dokumentasi."""
 import os
 
-from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request,
+from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request,
                    send_from_directory, url_for)
 
 from ml.constants import (JENIS_KERUSAKAN, KECAMATAN, NUMERIC_FEATURES, PRIORITAS, RIWAYAT_PENANGANAN,
                           TINGKAT_KERUSAKAN)
-from models import kerusakan_repo, prediksi_repo, ruas_repo
+from models import file_repo, kerusakan_repo, prediksi_repo, ruas_repo
 
 from .utils import (Pagination, admin_required, current_user_id, filters_from_args, form_choice, form_date,
                     form_number, form_str, get_page, login_required, remove_image, save_image, validate_image)
@@ -129,4 +129,10 @@ def hapus(id_kerusakan):
 @login_required
 def foto(filename):
     name = os.path.basename(filename)
+    f = file_repo.get(name)
+    if f:
+        resp = Response(f["isi"], mimetype=f["mime_type"])
+        resp.headers["Cache-Control"] = "private, max-age=3600"
+        return resp
+    # foto lama (sebelum pindah ke database) masih berupa file di uploads/foto
     return send_from_directory(current_app.config["FOTO_FOLDER"], name, max_age=3600)

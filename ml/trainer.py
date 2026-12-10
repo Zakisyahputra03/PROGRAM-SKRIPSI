@@ -1,6 +1,7 @@
 """Training dan evaluasi model Gaussian Naive Bayes."""
 from __future__ import annotations
 
+import io
 import os
 from datetime import datetime
 
@@ -100,9 +101,20 @@ def train_naive_bayes(df: pd.DataFrame, rasio: str = "80:20", random_state: int 
     return bundle, hasil
 
 
+def new_model_filename() -> str:
+    return f"model_nb_{datetime.now():%Y%m%d_%H%M%S_%f}.pkl"
+
+
+def bundle_to_bytes(bundle: dict) -> bytes:
+    """Serialisasi bundle model (format joblib, sama dengan file .pkl) untuk disimpan di database."""
+    buf = io.BytesIO()
+    joblib.dump(bundle, buf)
+    return buf.getvalue()
+
+
 def save_bundle(bundle: dict, folder: str) -> str:
     os.makedirs(folder, exist_ok=True)
-    fname = f"model_nb_{datetime.now():%Y%m%d_%H%M%S_%f}.pkl"
+    fname = new_model_filename()
     path = os.path.join(folder, fname)
     joblib.dump(bundle, path)
     return fname

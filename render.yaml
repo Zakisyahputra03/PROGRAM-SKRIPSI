@@ -1,0 +1,37 @@
+# Konfigurasi deploy Render (Blueprint). Panduan: docs/DEPLOY_RENDER.md
+services:
+  - type: web
+    name: siprija
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    # 1 worker agar muat di RAM 512 MB paket gratis; timeout panjang untuk training & import
+    startCommand: gunicorn wsgi:application --workers 1 --threads 4 --timeout 120
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: BEHIND_PROXY
+        value: "1"
+      - key: LOG_TO_STDOUT
+        value: "1"
+      # Diisi saat membuat Blueprint di dashboard Render (data dari Aiven)
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSL_CA
+        sync: false

@@ -11,6 +11,7 @@ TABLES = [
     ("tabel_model", "Model Naive Bayes"),
     ("tabel_kerusakan", "Data kerusakan"),
     ("tabel_ruas_jalan", "Ruas jalan"),
+    ("tabel_file", "File model & foto"),
 ]
 
 

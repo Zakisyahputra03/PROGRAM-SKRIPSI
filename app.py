@@ -4,6 +4,7 @@ Jalankan:  python app.py   (atau: flask --app app run)
 """
 import logging
 import os
+import sys
 import time
 from datetime import date, datetime
 from decimal import Decimal
@@ -12,6 +13,7 @@ from logging.handlers import RotatingFileHandler
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy.exc import OperationalError
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from ml import constants as C
@@ -28,6 +30,12 @@ def _setup_logging(app):
     handler.setLevel(logging.INFO)
     app.logger.addHandler(handler)
     app.logger.setLevel(logging.INFO)
+    if os.getenv("LOG_TO_STDOUT", "0") == "1":
+        # di hosting (Render) file log tidak permanen; log dibaca dari dashboard hosting
+        console = logging.StreamHandler(sys.stdout)
+        console.setFormatter(handler.formatter)
+        console.setLevel(logging.INFO)
+        app.logger.addHandler(console)
 
 
 def _register_session_guard(app):
@@ -159,7 +167,10 @@ def create_app(overrides: dict | None = None) -> Flask:
     if not os.getenv("SECRET_KEY") and not app.config.get("TESTING"):
         app.logger.warning("SECRET_KEY belum diatur di .env - sesi akan hilang setiap server restart.")
     csrf.init_app(app)
-    db.init_engine(app.config["DATABASE_URL"])
+    db.init_engine(app.config["DATABASE_URL"], Config.db_connect_args())
+    if os.getenv("BEHIND_PROXY", "0") == "1":
+        # di hosting (Render) aplikasi berada di belakang proxy HTTPS
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     from routes import register_blueprints
     register_blueprints(app)

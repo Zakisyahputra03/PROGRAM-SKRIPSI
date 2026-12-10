@@ -11,3 +11,6 @@ uploads/import/*
 !uploads/foto/.gitkeep
 !uploads/import/.gitkeep
 ml/saved_models/*.pkl
+.env.*
+!.env.example
+*.pem
