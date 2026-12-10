@@ -2,6 +2,9 @@
 
 SEMUA query memakai parameter bernama (:nama) melalui sqlalchemy.text(),
 sehingga nilai dari pengguna tidak pernah digabung langsung ke string SQL.
+
+Mendukung MySQL/MariaDB (lokal, XAMPP) dan PostgreSQL (hosting, mis. Supabase).
+Query ditulis dengan SQL yang berlaku di keduanya; perbedaan yang tersisa ditangani di sini.
 """
 from contextlib import contextmanager
 
@@ -39,8 +42,32 @@ def scalar(sql: str, params: dict | None = None):
         return conn.execute(text(sql), params or {}).scalar()
 
 
+def is_postgres() -> bool:
+    return get_engine().dialect.name == "postgresql"
+
+
+def insert_tx(conn, sql: str, params: dict, pk: str) -> int:
+    """INSERT di dalam transaksi yang sudah ada, return ID baris baru (kolom pk)."""
+    if conn.dialect.name == "postgresql":
+        return conn.execute(text(f"{sql} RETURNING {pk}"), params).scalar()
+    return conn.execute(text(sql), params).lastrowid
+
+
+def insert(sql: str, params: dict, pk: str) -> int:
+    """INSERT satu baris, return ID baris baru (kolom pk)."""
+    with get_engine().begin() as conn:
+        return insert_tx(conn, sql, params, pk)
+
+
+def like_any(columns: list[str], param: str = "q") -> str:
+    """Pencarian teks tanpa membedakan huruf besar/kecil (MySQL & PostgreSQL).
+    Nilai parameter harus sudah huruf kecil, mis. f"%{q.lower()}%"."""
+    return "(" + " OR ".join(f"LOWER({c}) LIKE :{param}" for c in columns) + ")"
+
+
 def execute(sql: str, params: dict | None = None) -> int:
-    """Jalankan INSERT/UPDATE/DELETE. Return lastrowid (INSERT) atau rowcount."""
+    """Jalankan INSERT/UPDATE/DELETE. Return lastrowid (INSERT MySQL) atau rowcount.
+    Untuk INSERT yang butuh ID baru, pakai insert()."""
     with get_engine().begin() as conn:
         res = conn.execute(text(sql), params or {})
         return res.lastrowid if res.lastrowid else res.rowcount

@@ -5,7 +5,7 @@ penanganan infrastruktur jalan (**Tinggi / Sedang / Rendah**) berdasarkan tingka
 metode **Gaussian Naive Bayes**.
 
 **Teknologi:** Python 3.12, Flask 3.1, scikit-learn (GaussianNB), Pandas, NumPy, joblib, MySQL 8.4 / MariaDB 10.4+
-(SQLAlchemy Core + PyMySQL, semua query berparameter), Bootstrap 5, Chart.js, openpyxl, ReportLab.
+(lokal) / PostgreSQL – Supabase (hosting), SQLAlchemy Core + PyMySQL/psycopg2, semua query berparameter), Bootstrap 5, Chart.js, openpyxl, ReportLab.
 
 ---
 
@@ -104,7 +104,7 @@ Buka <http://127.0.0.1:5000>. Alternatif: `flask --app app run`.
 | petugas | petugas123 | user |
 
 ### g. Hosting (online)
-Panduan langkah demi langkah (database MySQL di Aiven, gratis):
+Panduan langkah demi langkah (database PostgreSQL di Supabase, gratis):
 - Vercel: [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md)
 - Render: [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)
 

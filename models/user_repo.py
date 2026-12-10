@@ -1,7 +1,7 @@
 """Akses data tabel_user."""
 import bcrypt
 
-from .db import execute, fetch_all, fetch_one, scalar
+from .db import execute, fetch_all, fetch_one, insert, scalar
 
 COLUMNS = "id_user, username, nama_lengkap, email, role, wajib_ganti_password, created_at, last_login"
 
@@ -18,7 +18,7 @@ def check_password(plain: str, hashed: str) -> bool:
 
 
 def get_by_username(username: str):
-    return fetch_one("SELECT * FROM tabel_user WHERE username = :u", {"u": username})
+    return fetch_one("SELECT * FROM tabel_user WHERE LOWER(username) = LOWER(:u)", {"u": username})
 
 
 def get(id_user: int):
@@ -35,16 +35,16 @@ def list_all():
 
 def username_exists(username: str, exclude_id: int | None = None) -> bool:
     return bool(scalar(
-        "SELECT COUNT(*) FROM tabel_user WHERE username = :u AND id_user <> :x",
+        "SELECT COUNT(*) FROM tabel_user WHERE LOWER(username) = LOWER(:u) AND id_user <> :x",
         {"u": username, "x": exclude_id or 0}))
 
 
 def create(username, password, nama_lengkap, email, role, wajib_ganti=True):
-    return execute(
+    return insert(
         "INSERT INTO tabel_user (username, password_hash, nama_lengkap, email, role, wajib_ganti_password) "
         "VALUES (:u, :p, :n, :e, :r, :w)",
         {"u": username, "p": hash_password(password), "n": nama_lengkap, "e": email or None,
-         "r": role, "w": 1 if wajib_ganti else 0})
+         "r": role, "w": 1 if wajib_ganti else 0}, "id_user")
 
 
 def update(id_user, nama_lengkap, email, role):

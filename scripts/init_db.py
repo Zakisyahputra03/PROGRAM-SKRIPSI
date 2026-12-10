@@ -17,10 +17,15 @@ sys.path.insert(0, BASE)
 from config import Config  # noqa: E402
 
 
+conn_is_postgres = Config.is_postgres()
+
+
 def _skip_statement(sql: str) -> bool:
     """Lewati CREATE DATABASE / USE di file .sql: database tujuan diambil dari DB_NAME (.env),
-    karena di hosting nama database bisa berbeda (mis. Aiven: 'defaultdb')."""
+    karena di hosting nama database bisa berbeda (mis. 'defaultdb')."""
     head = sql.lstrip().upper()
+    if head.startswith("SET NAMES") and conn_is_postgres:
+        return True  # khusus MySQL
     return head.startswith("CREATE DATABASE") or head.startswith("USE ")
 
 
@@ -45,6 +50,8 @@ def run_sql_file(conn, path):
 def ensure_database():
     """Buat database jika belum ada (lokal/XAMPP). Di hosting yang tidak mengizinkan
     CREATE DATABASE, database dibuat lewat panel hosting dan langkah ini dilewati."""
+    if Config.is_postgres():
+        return  # Supabase/PostgreSQL: database sudah disediakan
     engine = create_engine(Config.database_url(with_db=False), future=True,
                            connect_args=Config.db_connect_args())
     try:
@@ -62,7 +69,8 @@ def main():
     ensure_database()
     engine = create_engine(Config.database_url(), future=True, connect_args=Config.db_connect_args())
     with engine.begin() as conn:
-        n1 = run_sql_file(conn, os.path.join(BASE, "database", "schema.sql"))
+        schema = "schema_postgres.sql" if Config.is_postgres() else "schema.sql"
+        n1 = run_sql_file(conn, os.path.join(BASE, "database", schema))
         n2 = run_sql_file(conn, os.path.join(BASE, "database", "seed.sql"))
     print(f"Schema: {n1} perintah, Seed: {n2} perintah dijalankan.")
 

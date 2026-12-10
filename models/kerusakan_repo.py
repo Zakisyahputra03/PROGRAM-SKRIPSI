@@ -1,7 +1,7 @@
 """Akses data tabel_kerusakan (terhubung ke tabel_ruas_jalan)."""
 from sqlalchemy import text
 
-from .db import Where, execute, fetch_all, fetch_one, scalar, transaction
+from .db import Where, execute, fetch_all, fetch_one, insert, insert_tx, like_any, scalar, transaction
 
 FIELDS = ["id_ruas", "tanggal_survei", "jenis_kerusakan", "tingkat_kerusakan", "panjang_kerusakan",
           "lebar_kerusakan", "persentase_kerusakan", "volume_lalu_lintas", "riwayat_penanganan",
@@ -39,8 +39,9 @@ SORTS = {
     "terbaru": "k.tanggal_survei DESC, k.id_kerusakan DESC",
     "terlama": "k.tanggal_survei ASC, k.id_kerusakan ASC",
     "kode": "r.kode_ruas ASC, k.tanggal_survei DESC",
-    "prioritas": f"FIELD({PRIORITAS_FINAL}, 'Tinggi', 'Sedang', 'Rendah') = 0, "
-                 f"FIELD({PRIORITAS_FINAL}, 'Tinggi', 'Sedang', 'Rendah'), "
+    # Tinggi -> Sedang -> Rendah -> belum ada prioritas
+    "prioritas": f"CASE {PRIORITAS_FINAL} WHEN 'Tinggi' THEN 1 WHEN 'Sedang' THEN 2 "
+                 "WHEN 'Rendah' THEN 3 ELSE 4 END, "
                  "k.persentase_kerusakan DESC, k.volume_lalu_lintas DESC",
 }
 
@@ -48,9 +49,9 @@ SORTS = {
 def build_where(f: dict) -> Where:
     w = Where()
     if f.get("q"):
-        w.add("(r.kode_ruas LIKE :q OR r.nama_ruas LIKE :q)", q=f"%{f['q']}%")
+        w.add(like_any(["r.kode_ruas", "r.nama_ruas"]), q=f"%{f['q'].lower()}%")
     if f.get("tahun"):
-        w.add("YEAR(k.tanggal_survei) = :tahun", tahun=int(f["tahun"]))
+        w.add("EXTRACT(YEAR FROM k.tanggal_survei) = :tahun", tahun=int(f["tahun"]))
     if f.get("kecamatan"):
         w.add("r.kecamatan = :kec", kec=f["kecamatan"])
     if f.get("tingkat"):
@@ -88,9 +89,9 @@ def get(id_kerusakan: int):
 
 def create(data: dict, id_surveyor: int | None) -> int:
     cols = FIELDS + ["id_surveyor"]
-    return execute(
+    return insert(
         f"INSERT INTO tabel_kerusakan ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)})",
-        {**{c: data.get(c) for c in FIELDS}, "id_surveyor": id_surveyor})
+        {**{c: data.get(c) for c in FIELDS}, "id_surveyor": id_surveyor}, "id_kerusakan")
 
 
 def update(id_kerusakan: int, data: dict) -> int:
@@ -104,8 +105,8 @@ def delete(id_kerusakan: int) -> int:
 
 
 def years() -> list[int]:
-    return [r["th"] for r in fetch_all(
-        "SELECT DISTINCT YEAR(tanggal_survei) AS th FROM tabel_kerusakan ORDER BY th")]
+    return [int(r["th"]) for r in fetch_all(
+        "SELECT DISTINCT EXTRACT(YEAR FROM tanggal_survei) AS th FROM tabel_kerusakan ORDER BY th")]
 
 
 def duplicate_exists(id_ruas, tanggal, jenis, exclude_id=None) -> bool:
@@ -168,12 +169,12 @@ def import_rows(rows: list[dict], id_user: int | None) -> dict:
                 found = tx.execute(text("SELECT id_ruas FROM tabel_ruas_jalan WHERE kode_ruas = :k"),
                                    {"k": kode}).scalar()
                 if found is None:
-                    res = tx.execute(text(
+                    found = insert_tx(
+                        tx,
                         "INSERT INTO tabel_ruas_jalan (kode_ruas, nama_ruas, jenis_permukaan, fungsi_jalan, kecamatan) "
-                        "VALUES (:k, :n, :jp, :fj, :kec)"),
+                        "VALUES (:k, :n, :jp, :fj, :kec)",
                         {"k": kode, "n": r["nama_ruas"], "jp": r["jenis_permukaan"],
-                         "fj": r["fungsi_jalan"], "kec": r["kecamatan"]})
-                    found = res.lastrowid
+                         "fj": r["fungsi_jalan"], "kec": r["kecamatan"]}, "id_ruas")
                     ruas_baru += 1
                 cache[kode] = found
             tx.execute(text(

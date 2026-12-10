@@ -1,5 +1,5 @@
 """Akses data tabel_ruas_jalan."""
-from .db import Where, execute, fetch_all, fetch_one, scalar
+from .db import Where, execute, fetch_all, fetch_one, insert, like_any, scalar
 
 FIELDS = ["kode_ruas", "nama_ruas", "panjang_ruas", "lebar_jalan", "jenis_permukaan", "fungsi_jalan",
           "kecamatan", "kelurahan", "koordinat_awal", "koordinat_akhir"]
@@ -15,7 +15,7 @@ SORTS = {
 def _where(f: dict) -> Where:
     w = Where()
     if f.get("q"):
-        w.add("(r.kode_ruas LIKE :q OR r.nama_ruas LIKE :q OR r.kelurahan LIKE :q)", q=f"%{f['q']}%")
+        w.add(like_any(["r.kode_ruas", "r.nama_ruas", "r.kelurahan"]), q=f"%{f['q'].lower()}%")
     if f.get("kecamatan"):
         w.add("r.kecamatan = :kec", kec=f["kecamatan"])
     if f.get("fungsi_jalan"):
@@ -52,12 +52,12 @@ def options():
 def create(data: dict) -> int:
     cols = ", ".join(FIELDS)
     vals = ", ".join(f":{c}" for c in FIELDS)
-    return execute(f"INSERT INTO tabel_ruas_jalan ({cols}) VALUES ({vals})", {c: data.get(c) for c in FIELDS})
+    return insert(f"INSERT INTO tabel_ruas_jalan ({cols}) VALUES ({vals})", {c: data.get(c) for c in FIELDS}, "id_ruas")
 
 
 def update(id_ruas: int, data: dict) -> int:
     sets = ", ".join(f"{c} = :{c}" for c in FIELDS)
-    return execute(f"UPDATE tabel_ruas_jalan SET {sets} WHERE id_ruas = :id",
+    return execute(f"UPDATE tabel_ruas_jalan SET {sets}, updated_at = CURRENT_TIMESTAMP WHERE id_ruas = :id",
                    {**{c: data.get(c) for c in FIELDS}, "id": id_ruas})
 
 

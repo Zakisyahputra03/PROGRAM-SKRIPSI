@@ -1,9 +1,10 @@
 """Akses data tabel_hasil_prediksi."""
 import json
+from datetime import date, timedelta
 
 from sqlalchemy import text
 
-from .db import Where, fetch_all, fetch_one, scalar, transaction
+from .db import Where, fetch_all, fetch_one, insert_tx, like_any, scalar, transaction
 
 BASE_SELECT = """
 SELECT h.*, m.nama_model, u.nama_lengkap AS nama_user,
@@ -23,7 +24,7 @@ def _params(id_kerusakan, id_model, data, hasil, id_user, keterangan):
             "u": id_user, "ket": (keterangan or None) and keterangan[:255]}
 
 
-INSERT_SQL = text(
+INSERT_SQL = (
     "INSERT INTO tabel_hasil_prediksi (id_kerusakan, id_model, input_data, prioritas_prediksi, "
     "probabilitas_tinggi, probabilitas_sedang, probabilitas_rendah, id_user, keterangan) "
     "VALUES (:idk, :idm, :inp, :pp, :pt, :ps, :pr, :u, :ket)")
@@ -31,7 +32,8 @@ INSERT_SQL = text(
 
 def insert(id_kerusakan, id_model, data, hasil, id_user, keterangan=None) -> int:
     with transaction() as tx:
-        return tx.execute(INSERT_SQL, _params(id_kerusakan, id_model, data, hasil, id_user, keterangan)).lastrowid
+        return insert_tx(tx, INSERT_SQL, _params(id_kerusakan, id_model, data, hasil, id_user, keterangan),
+                         "id_prediksi")
 
 
 def insert_many(items: list[tuple], id_model, id_user, keterangan) -> int:
@@ -39,7 +41,7 @@ def insert_many(items: list[tuple], id_model, id_user, keterangan) -> int:
     if not items:
         return 0
     with transaction() as tx:
-        tx.execute(INSERT_SQL, [_params(i, id_model, d, h, id_user, keterangan) for i, d, h in items])
+        tx.execute(text(INSERT_SQL), [_params(i, id_model, d, h, id_user, keterangan) for i, d, h in items])
     return len(items)
 
 
@@ -55,7 +57,8 @@ def build_where(f: dict) -> Where:
     if f.get("dari"):
         w.add("h.tanggal_prediksi >= :dari", dari=f["dari"])
     if f.get("sampai"):
-        w.add("h.tanggal_prediksi < DATE_ADD(:sampai, INTERVAL 1 DAY)", sampai=f["sampai"])
+        # sampai tanggal tsb. (inklusif) = sebelum hari berikutnya
+        w.add("h.tanggal_prediksi < :sampai", sampai=date.fromisoformat(f["sampai"]) + timedelta(days=1))
     if f.get("prioritas"):
         w.add("h.prioritas_prediksi = :pp", pp=f["prioritas"])
     if f.get("kecamatan"):
@@ -67,7 +70,7 @@ def build_where(f: dict) -> Where:
     if f.get("id_model"):
         w.add("h.id_model = :idm", idm=int(f["id_model"]))
     if f.get("q"):
-        w.add("(r.kode_ruas LIKE :q OR r.nama_ruas LIKE :q OR h.keterangan LIKE :q)", q=f"%{f['q']}%")
+        w.add(like_any(["r.kode_ruas", "r.nama_ruas", "h.keterangan"]), q=f"%{f['q'].lower()}%")
     return w
 
 

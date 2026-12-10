@@ -8,7 +8,7 @@ from urllib.parse import quote_plus
 from dotenv import load_dotenv
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-# ENV_FILE memungkinkan memakai file konfigurasi lain, mis. .env.aiven untuk database online
+# ENV_FILE memungkinkan memakai file konfigurasi lain, mis. .env.supabase untuk database online
 load_dotenv(os.path.join(BASE_DIR, os.getenv("ENV_FILE", ".env")))
 
 # Vercel mengisi VERCEL=1 otomatis. Di sana disk hanya-baca kecuali /tmp, dan aplikasi
@@ -33,6 +33,10 @@ class Config:
     #   DB_SSL=1  = koneksi terenkripsi tanpa verifikasi sertifikat (jika DB_SSL_CA tidak diisi)
     DB_SSL_CA = os.getenv("DB_SSL_CA", "").strip()
     DB_SSL = os.getenv("DB_SSL", "0") == "1"
+    # PostgreSQL (mis. Supabase): isi DATABASE_URL = postgresql://user:password@host:port/dbname
+    # Jika diisi, DB_HOST/DB_PORT/DB_USER/DB_NAME diabaikan. Teks [YOUR-PASSWORD] di URL
+    # (format bawaan Supabase) otomatis diganti dengan DB_PASSWORD.
+    DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
     # Sesi: timeout 30 menit tanpa aktivitas
     PERMANENT_SESSION_LIFETIME = timedelta(minutes=int(os.getenv("SESSION_TIMEOUT_MINUTES", "30")))
@@ -59,7 +63,27 @@ class Config:
     APP_TITLE = "Sistem Prediksi Prioritas Penanganan Jalan"
 
     @classmethod
+    def is_postgres(cls) -> bool:
+        return cls.DATABASE_URL.startswith(("postgres://", "postgresql://", "postgresql+"))
+
+    @classmethod
+    def _postgres_url(cls) -> str:
+        url = cls.DATABASE_URL
+        if "[YOUR-PASSWORD]" in url:
+            url = url.replace("[YOUR-PASSWORD]", quote_plus(cls.DB_PASSWORD))
+        scheme, rest = url.split("://", 1)
+        if "+" not in scheme:
+            scheme = "postgresql+psycopg2"
+        url = f"{scheme}://{rest}"
+        host = rest.rsplit("@", 1)[-1]
+        if "sslmode=" not in url and not host.startswith(("localhost", "127.0.0.1")):
+            url += ("&" if "?" in url else "?") + "sslmode=require"
+        return url
+
+    @classmethod
     def database_url(cls, with_db: bool = True) -> str:
+        if cls.is_postgres():
+            return cls._postgres_url()
         url = (f"mysql+pymysql://{quote_plus(cls.DB_USER)}:{quote_plus(cls.DB_PASSWORD)}"
                f"@{cls.DB_HOST}:{cls.DB_PORT}")
         return f"{url}/{cls.DB_NAME}?charset=utf8mb4" if with_db else f"{url}/?charset=utf8mb4"
@@ -67,6 +91,8 @@ class Config:
     @classmethod
     def db_connect_args(cls) -> dict:
         """Argumen koneksi PyMySQL (SSL) untuk create_engine(..., connect_args=...)."""
+        if cls.is_postgres():
+            return {}  # SSL PostgreSQL diatur lewat sslmode di URL
         ca = cls.DB_SSL_CA
         if ca:
             if "BEGIN CERTIFICATE" in ca:  # isi sertifikat ditempel langsung di environment variable

@@ -19,13 +19,13 @@ def distribusi_prioritas() -> dict:
 def per_kecamatan() -> list[dict]:
     return fetch_all(
         f"SELECT r.kecamatan, COUNT(*) AS n, "
-        f"SUM({PRIORITAS_FINAL} = 'Tinggi') AS tinggi {FROM} GROUP BY r.kecamatan ORDER BY n DESC, r.kecamatan")
+        f"SUM(CASE WHEN {PRIORITAS_FINAL} = 'Tinggi' THEN 1 ELSE 0 END) AS tinggi {FROM} GROUP BY r.kecamatan ORDER BY n DESC, r.kecamatan")
 
 
 def per_tahun(tahun_awal: int = 2023, tahun_akhir: int = 2026) -> dict:
     rows = fetch_all(
-        f"SELECT YEAR(k.tanggal_survei) AS th, {PRIORITAS_FINAL} AS p, COUNT(*) AS n {FROM} "
-        "WHERE YEAR(k.tanggal_survei) BETWEEN :a AND :b GROUP BY th, p",
+        f"SELECT EXTRACT(YEAR FROM k.tanggal_survei) AS th, {PRIORITAS_FINAL} AS p, COUNT(*) AS n {FROM} "
+        "WHERE EXTRACT(YEAR FROM k.tanggal_survei) BETWEEN :a AND :b GROUP BY th, p",
         {"a": tahun_awal, "b": tahun_akhir})
     years = list(range(tahun_awal, tahun_akhir + 1))
     data = {p: [0] * len(years) for p in PRIORITAS + ["Belum"]}

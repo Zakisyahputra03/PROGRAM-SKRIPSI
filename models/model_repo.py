@@ -10,7 +10,7 @@ from ml.predictor import cached_bundle, load_bundle, load_bundle_bytes
 from ml.trainer import bundle_to_bytes, new_model_filename, train_naive_bayes
 
 from . import file_repo, kerusakan_repo
-from .db import execute, fetch_all, fetch_one, transaction
+from .db import execute, fetch_all, fetch_one, insert_tx, transaction
 
 
 def list_all():
@@ -85,16 +85,15 @@ def train_and_store(rasio: str, nama: str, deskripsi: str, id_user, aktifkan: bo
     with transaction() as tx:
         if aktifkan:
             tx.execute(text("UPDATE tabel_model SET status = 'arsip' WHERE status = 'aktif'"))
-        res = tx.execute(text(
+        id_model = insert_tx(tx,
             """INSERT INTO tabel_model (nama_model, deskripsi, rasio_split, jumlah_data_training,
                jumlah_data_testing, accuracy, precision_tinggi, recall_tinggi, f1_tinggi,
                precision_sedang, recall_sedang, f1_sedang, precision_rendah, recall_rendah, f1_rendah,
                precision_macro, recall_macro, f1_macro, confusion_matrix, detail_training,
                path_file_model, status, id_user)
                VALUES (:nama, :desk, :rasio, :ntr, :nte, :acc, :pt, :rt, :ft, :ps, :rs, :fs,
-                       :pr, :rr, :fr, :pm, :rm, :fm, :cm, :detail, :path, :status, :u)"""),
-            {**params, "status": "aktif" if aktifkan else "arsip"})
-        id_model = res.lastrowid
+                       :pr, :rr, :fr, :pm, :rm, :fm, :cm, :detail, :path, :status, :u)""",
+            {**params, "status": "aktif" if aktifkan else "arsip"}, "id_model")
     current_app.logger.info("Model #%s dilatih (rasio %s, akurasi %.4f)", id_model, rasio, hasil["accuracy"])
     return id_model, hasil
 

@@ -19,6 +19,9 @@ from scripts.init_db import run_sql_file  # noqa: E402
 
 
 def main():
+    if Config.is_postgres():
+        print("PostgreSQL: tabel_file sudah termasuk di schema_postgres.sql, tidak perlu migrasi.")
+        return
     engine = create_engine(Config.database_url(), future=True, connect_args=Config.db_connect_args())
     with engine.begin() as conn:
         n = run_sql_file(conn, os.path.join(BASE, "database", "tabel_file.sql"))

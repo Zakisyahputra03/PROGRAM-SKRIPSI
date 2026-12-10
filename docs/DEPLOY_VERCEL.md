@@ -1,102 +1,111 @@
-# Deploy SIPRIJA ke Vercel (gratis) + MySQL Aiven (gratis)
+# Deploy SIPRIJA ke Vercel (gratis) + database Supabase (gratis)
 
-Vercel hanya menjalankan kode aplikasi. Database MySQL memakai **Aiven** (gratis).
-Model `.pkl`, foto, dan pratinjau import disimpan di database (`tabel_file`), karena disk Vercel
-tidak bisa ditulis secara permanen.
-
-Konfigurasi Vercel sudah ada di repo: `vercel.json` (menjalankan `wsgi.py`).
+- **Vercel** menjalankan aplikasi (kode diambil otomatis dari GitHub setiap `git push`).
+- **Supabase** menyediakan database **PostgreSQL**.
+- Di laptop aplikasi tetap memakai **MySQL (XAMPP)** seperti biasa. Aplikasi otomatis memakai
+  PostgreSQL jika `DATABASE_URL` diisi. Struktur tabelnya sama; versi PostgreSQL ada di
+  `database/schema_postgres.sql`.
+- Model `.pkl`, foto, dan pratinjau import disimpan di database (`tabel_file`), karena disk Vercel tidak permanen.
 
 ---
 
-## 1. Buat database MySQL di Aiven
+## 1. Buat project di Supabase
 
-1. Daftar di <https://console.aiven.io/signup>.
-2. **Services** → **Create service** → **MySQL** → paket **Free** → pilih region → **Create service**.
-   (Jangan pilih menu *Deploy application*; di Aiven kita hanya membuat database.)
-3. Tunggu status **Running**, lalu catat di **Overview** → **Connection information**:
-   Host, Port, User (`avnadmin`), Password, Database name (`defaultdb`).
-4. Download **CA certificate** → simpan sebagai `ca.pem` di folder project
-   (tidak ikut ter-upload ke GitHub).
+1. Buka <https://supabase.com> → **Start your project** → login dengan akun **GitHub**.
+2. **New project**:
+   - **Name**: `siprija`
+   - **Database Password**: klik **Generate a password**, lalu **salin dan simpan** password ini.
+   - **Region**: **Southeast Asia (Singapore)**
+   - Klik **Create new project**, lalu tunggu beberapa menit.
+3. Di halaman project, klik tombol **Connect** (di bagian atas).
+4. Pilih tab **Connection String**, lalu cari bagian **Transaction pooler** dan salin URI-nya. Bentuknya:
 
-## 2. Isi database Aiven dari laptop (sekali saja)
+   ```
+   postgresql://postgres.abcdefghij:[YOUR-PASSWORD]@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres
+   ```
 
-1. Buat file **`.env.aiven`** di folder project:
+   Pakai **Transaction pooler** (port **6543**), bukan *Direct connection*, karena Vercel tidak bisa
+   memakai koneksi langsung. Biarkan teks `[YOUR-PASSWORD]` apa adanya: aplikasi menggantinya
+   otomatis dengan `DB_PASSWORD`.
+
+## 2. Isi database Supabase dari laptop (sekali saja)
+
+1. Di folder project, buat file baru **`.env.supabase`** (tidak ikut ter-upload ke GitHub):
 
    ```
    SECRET_KEY=bebas-untuk-langkah-ini
-   DB_HOST=mysql-xxxx-namaanda.aivencloud.com
-   DB_PORT=12345
-   DB_USER=avnadmin
-   DB_PASSWORD=password-dari-aiven
-   DB_NAME=defaultdb
-   DB_SSL_CA=ca.pem
+   DATABASE_URL=postgresql://postgres.abcdefghij:[YOUR-PASSWORD]@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres
+   DB_PASSWORD=password-database-dari-langkah-1
    ```
 
 2. PowerShell di folder project:
 
    ```powershell
    .\venv\Scripts\Activate.ps1
-   $env:ENV_FILE = ".env.aiven"
+   pip install -r requirements.txt
+   $env:ENV_FILE = ".env.supabase"
    python scripts/init_db.py --train
    Remove-Item Env:ENV_FILE
    ```
 
-   Pastikan muncul `Model #1 dilatih. Akurasi: ...`.
+   Pastikan muncul `Model #1 dilatih. Akurasi: 0.8500`.
+   `Remove-Item Env:ENV_FILE` penting: setelah itu `python app.py` kembali memakai MySQL lokal.
+
+3. (Opsional) Di Supabase → **Table Editor**, sekarang terlihat 6 tabel (`tabel_user`, `tabel_ruas_jalan`, dst.).
 
 ## 3. Isi Environment Variables di Vercel
 
-1. Buat SECRET_KEY acak di PowerShell:
+1. Buat SECRET_KEY acak:
 
    ```powershell
    python -c "import secrets; print(secrets.token_hex(32))"
    ```
 
 2. Dashboard Vercel → project **program-skripsi** → **Settings** → **Environment Variables**.
-   Tambahkan satu per satu (centang Production, Preview, dan Development):
+   Jika sebelumnya sudah menambahkan `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`, atau `DB_SSL_CA`, **hapus** semuanya.
+   Tambahkan:
 
    | Key | Value |
    |---|---|
-   | `SECRET_KEY` | hasil perintah di atas (**wajib**, kalau kosong login akan terus terlempar keluar) |
-   | `DB_HOST` | host Aiven |
-   | `DB_PORT` | port Aiven |
-   | `DB_USER` | `avnadmin` |
-   | `DB_PASSWORD` | password Aiven |
-   | `DB_NAME` | `defaultdb` |
-   | `DB_SSL_CA` | buka `ca.pem` dengan Notepad, salin **seluruh isinya** (dari `-----BEGIN CERTIFICATE-----` sampai `-----END CERTIFICATE-----`) |
-
-   Pengaturan lain (HTTPS, log, folder sementara) otomatis aktif saat berjalan di Vercel.
+   | `SECRET_KEY` | hasil perintah di atas (**wajib**; kalau kosong, login akan terus terlempar keluar) |
+   | `DATABASE_URL` | URI Transaction pooler dari langkah 1 (dengan `[YOUR-PASSWORD]` apa adanya) |
+   | `DB_PASSWORD` | password database Supabase |
 
 ## 4. Deploy ulang
 
-Environment variable baru dipakai setelah deploy ulang:
 **Deployments** → deployment teratas → menu **⋯** → **Redeploy**.
-(Atau cukup `git push`; Vercel otomatis deploy setiap ada push ke `main`.)
 
-Buka `https://program-skripsi-zeta.vercel.app`, login `admin` / `admin123`, lalu ganti password.
+Buka `https://program-skripsi-zeta.vercel.app`, login dengan `admin` / `admin123`, lalu ganti password.
 
 ---
 
-## Kalau masih error
+## Update aplikasi
 
-- Dashboard Vercel → project → **Logs** (atau deployment → **Runtime Logs**). Cari baris `Traceback` / `Error`.
-- **"This page is unavailable" / FUNCTION_INVOCATION_FAILED**: aplikasi crash saat start; lihat Logs.
-- **Halaman "Database tidak tersedia"**: cek variabel `DB_*`, pastikan service Aiven **Running**, lalu Redeploy.
-- **Error SSL / certificate**: pastikan `DB_SSL_CA` berisi seluruh isi `ca.pem` termasuk baris BEGIN dan END.
-- **Build gagal karena ukuran terlalu besar** (*exceeds the maximum size*): library pandas + scikit-learn + scipy
-  cukup besar dan bisa melewati batas Vercel. Jika ini terjadi, pakai Render (`docs/DEPLOY_RENDER.md`)
-  yang tidak punya batas ukuran ini. Database Aiven yang sama tetap bisa dipakai.
+Cukup `git push` dari laptop. Vercel otomatis deploy ulang.
 
-## Batasan Vercel gratis
+> **Jangan** menjalankan `init_db.py` lagi ke Supabase setelah aplikasi dipakai: skrip itu menghapus
+> semua tabel lalu mengisi ulang data awal.
 
-- Setiap request dibatasi waktu. Training dan import data skripsi (ratusan baris) aman; file yang
-  sangat besar bisa terputus.
-- Request pertama setelah lama tidak dibuka lebih lambat beberapa detik (*cold start*).
-- Aiven gratis bisa dimatikan jika lama tidak dipakai; nyalakan lagi dari console Aiven (**Power on**).
+## Kalau ada error
 
-## Database lokal (laptop)
+- Dashboard Vercel → project → **Logs**. Cari baris `Traceback` / `Error`.
+- **"This page is unavailable" / FUNCTION_INVOCATION_FAILED**: aplikasi crash, lihat Logs.
+- **Halaman "Database tidak tersedia"**: cek `DATABASE_URL` dan `DB_PASSWORD` di Vercel; pastikan memakai
+  URI **Transaction pooler** (port 6543). Lalu Redeploy.
+- **`password authentication failed`**: password salah. Reset di Supabase → **Project Settings** →
+  **Database** → **Reset database password**, lalu perbarui `DB_PASSWORD` (di Vercel dan `.env.supabase`).
+- **Build gagal karena ukuran terlalu besar**: pakai Render (`docs/DEPLOY_RENDER.md`) dengan database Supabase yang sama.
 
-Untuk database lokal yang dibuat sebelum perubahan ini, jalankan sekali (data tidak terhapus):
+## Batasan paket gratis
 
-```powershell
-python scripts/migrate_db.py
-```
+- **Supabase**: project gratis di-*pause* jika **7 hari** tidak ada aktivitas. Buka dashboard Supabase lalu
+  klik **Restore project**; data tetap aman. Buka aplikasinya sesekali, terutama menjelang sidang.
+- **Vercel**: request pertama setelah lama tidak dibuka lebih lambat beberapa detik. Setiap request
+  dibatasi waktu; training dan import data skripsi (ratusan baris) aman.
+
+## Keamanan Supabase
+
+Supabase menyediakan API publik untuk tabel di skema `public`. `schema_postgres.sql` sudah mengaktifkan
+**Row Level Security** di semua tabel tanpa policy, sehingga data (termasuk password hash) **tidak** bisa
+dibaca lewat API tersebut. Aplikasi tetap bisa mengakses semuanya karena terhubung langsung sebagai pemilik tabel.
+Jika Supabase menampilkan peringatan "RLS enabled, no policies", itu memang disengaja.

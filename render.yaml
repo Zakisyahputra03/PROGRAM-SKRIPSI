@@ -22,16 +22,8 @@ services:
         value: "1"
       - key: LOG_TO_STDOUT
         value: "1"
-      # Diisi saat membuat Blueprint di dashboard Render (data dari Aiven)
-      - key: DB_HOST
-        sync: false
-      - key: DB_PORT
-        sync: false
-      - key: DB_USER
+      # Diisi saat membuat Blueprint di dashboard Render (data dari Supabase)
+      - key: DATABASE_URL
         sync: false
       - key: DB_PASSWORD
-        sync: false
-      - key: DB_NAME
-        sync: false
-      - key: DB_SSL_CA
         sync: false
