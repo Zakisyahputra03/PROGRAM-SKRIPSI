@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{% endblock %} - {{ cfg.APP_NAME }}</title>
+  <script>try { if (localStorage.getItem('siprija.sidebar') === 'mini') document.documentElement.classList.add('sb-mini'); } catch (e) {}</script>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% set ep = request.endpoint or '' %}
+{% set inisial = (current_user.nama or current_user.username or '?').split()[:2] | map('first') | join | upper %}
+{% macro nav(href, active, icon, label) -%}
+  <a class="nav-link {{ 'active' if active }}" href="{{ href }}" title="{{ label }}"{% if active %} aria-current="page"{% endif %}><i class="bi bi-{{ icon }}"></i><span>{{ label }}</span></a>
+{%- endmacro %}
+<div class="nav-progress" id="nav-progress" aria-hidden="true"></div>
+
+<div class="shell">
+  <nav class="offcanvas-lg offcanvas-start sidebar" tabindex="-1" id="sidebar" aria-label="Navigasi utama">
+    <div class="sb-panel">
+      <div class="sb-brand">
+        <img src="{{ url_for('static', filename='img/logo-siprija.png') }}" alt="Logo {{ cfg.APP_NAME }}">
+        <div class="txt">
+          <div class="name">{{ cfg.APP_NAME }}</div>
+          <div class="sub">Prediksi Prioritas<br>Penanganan Jalan</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Tutup"></button>
+      </div>
+
+      <div class="sb-nav">
+        <div class="nav-section">Utama</div>
+        {{ nav(url_for('dashboard.index'), ep.startswith('dashboard'), 'grid-1x2', 'Dashboard') }}
+
+        <div class="nav-section">Data</div>
+        {{ nav(url_for('ruas.index'), ep.startswith('ruas'), 'signpost-split', 'Data Ruas Jalan') }}
+        {{ nav(url_for('kerusakan.index'), ep.startswith('kerusakan'), 'cone-striped', 'Data Kerusakan') }}
+        {% if current_user.role == 'admin' %}
+        {{ nav(url_for('import_data.index'), ep.startswith('import_data'), 'file-earmark-arrow-up', 'Import Data') }}
+        {% endif %}
+
+        <div class="nav-section">Naive Bayes</div>
+        {% if current_user.role == 'admin' %}
+        {{ nav(url_for('training.index'), ep.startswith('training'), 'diagram-3', 'Training Model') }}
+        {% endif %}
+        {{ nav(url_for('prediksi.index'), ep in ('prediksi.index', 'prediksi.penjelasan'), 'calculator', 'Prediksi Prioritas') }}
+        {{ nav(url_for('prediksi.massal'), ep == 'prediksi.massal', 'collection', 'Prediksi Massal') }}
+
+        <div class="nav-section">Laporan</div>
+        {{ nav(url_for('laporan.hasil'), ep.startswith('laporan.hasil'), 'table', 'Hasil Prediksi') }}
+        {{ nav(url_for('laporan.prioritas'), ep.startswith('laporan.prioritas'), 'sort-down', 'Daftar Prioritas Ruas') }}
+
+        {% if current_user.role == 'admin' %}
+        <div class="nav-section">Pengaturan</div>
+        {{ nav(url_for('users.index'), ep.startswith('users'), 'people', 'Pengguna') }}
+        {{ nav(url_for('pengaturan.data'), ep.startswith('pengaturan'), 'database-gear', 'Kelola Data') }}
+        {% endif %}
+      </div>
+
+      <div class="sb-foot">
+        <div class="avatar" title="{{ current_user.nama }}">{{ inisial }}</div>
+        <div class="who"><strong>{{ current_user.nama }}</strong><span>{{ current_user.role }}</span></div>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="ms-auto" data-confirm="Keluar dari aplikasi?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn-logout" type="submit" title="Keluar" aria-label="Keluar"><i class="bi bi-box-arrow-right"></i></button>
+        </form>
+      </div>
+    </div>
+  </nav>
+
+  <div class="main">
+    <header class="topbar" id="topbar">
+      <button class="tb-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-label="Buka menu"><i class="bi bi-list"></i></button>
+      <button class="tb-btn d-none d-lg-inline-grid" type="button" id="sb-toggle" aria-label="Ringkas / lebarkan menu" title="Ringkas / lebarkan menu"><i class="bi bi-layout-sidebar"></i></button>
+      <div class="tb-inst">
+        <img src="{{ url_for('static', filename='img/logo-pu.png') }}" alt="Logo Pekerjaan Umum">
+        <div class="d-none d-sm-block" style="min-width: 0">
+          <small>Pemerintah Kota Padang</small>
+          <strong>{{ cfg.INSTANSI }}</strong>
+        </div>
+      </div>
+      <div class="ms-auto d-flex align-items-center gap-3">
+        <span class="tb-date d-none d-xl-inline" id="tb-date"></span>
+        <div class="dropdown">
+          <button class="tb-user" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menu akun">
+            <span class="avatar">{{ inisial }}</span>
+            <span class="d-none d-md-inline">{{ current_user.nama.split()[0] if current_user.nama else current_user.username }}</span>
+            <i class="bi bi-chevron-down small text-muted"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li class="px-2 py-1 small"><div class="fw-semibold">{{ current_user.nama }}</div><div class="text-muted text-capitalize">{{ current_user.role }}</div></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url_for('auth.ganti_password') }}"><i class="bi bi-key me-2"></i>Ganti Password</a></li>
+            <li>
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Keluar</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">{% block page_title %}{% endblock %}</h1>
+          {% block breadcrumb %}{% endblock %}
+        </div>
+        <div class="page-actions">{% block actions %}{% endblock %}</div>
+      </div>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show py-2" role="alert" data-autohide>
+          {{ msg }}<button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+        {% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+      <footer class="app-footer">
+        <span>&copy; {{ now.year }} {{ cfg.INSTANSI }}</span>
+        <span>{{ cfg.APP_NAME }} &middot; {{ cfg.APP_TITLE }}</span>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

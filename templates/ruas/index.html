@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "macros.html" import options, pagination, delete_button %}
+{% block title %}Data Ruas Jalan{% endblock %}
+{% block page_title %}Data Ruas Jalan{% endblock %}
+{% block actions %}
+<a href="{{ url_for('ruas.tambah') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Tambah Ruas</a>
+{% endblock %}
+{% block content %}
+<form class="filter-bar row g-2 align-items-end" method="get">
+  <div class="col-12 col-md-4">
+    <label class="form-label" for="q">Cari kode / nama / kelurahan</label>
+    <input class="form-control form-control-sm" id="q" name="q" value="{{ f.q }}" maxlength="100">
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="kecamatan">Kecamatan</label>
+    <select class="form-select form-select-sm" id="kecamatan" name="kecamatan" data-autosubmit>{{ options(C.KECAMATAN, f.kecamatan, 'Semua') }}</select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="fungsi_jalan">Fungsi Jalan</label>
+    <select class="form-select form-select-sm" id="fungsi_jalan" name="fungsi_jalan" data-autosubmit>{{ options(C.FUNGSI_JALAN, f.fungsi_jalan, 'Semua') }}</select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="jenis_permukaan">Permukaan</label>
+    <select class="form-select form-select-sm" id="jenis_permukaan" name="jenis_permukaan" data-autosubmit>{{ options(C.JENIS_PERMUKAAN, f.jenis_permukaan, 'Semua') }}</select>
+  </div>
+  <div class="col-6 col-md-2 d-flex gap-1">
+    <button class="btn btn-sm btn-primary flex-fill" type="submit"><i class="bi bi-search"></i> Cari</button>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('ruas.index') }}" title="Reset filter">Reset</a>
+  </div>
+</form>
+
+<div class="table-wrap">
+  <table class="table table-bordered table-hover align-middle">
+    <thead><tr>
+      <th>No</th><th>Kode Ruas</th><th>Nama Ruas</th><th>Kecamatan</th><th>Fungsi</th><th>Permukaan</th>
+      <th class="num">Panjang (m)</th><th class="num">Data Kerusakan</th><th>Aksi</th>
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ pg.start + loop.index0 }}</td>
+        <td class="nowrap"><a href="{{ url_for('ruas.detail', id_ruas=r.id_ruas) }}">{{ r.kode_ruas }}</a></td>
+        <td>{{ r.nama_ruas }}</td>
+        <td>{{ r.kecamatan }}{% if r.kelurahan %}<div class="small text-muted">{{ r.kelurahan }}</div>{% endif %}</td>
+        <td>{{ r.fungsi_jalan }}</td>
+        <td>{{ r.jenis_permukaan }}</td>
+        <td class="num">{{ r.panjang_ruas|angka(2) }}</td>
+        <td class="num">{{ r.jml_kerusakan }}</td>
+        <td class="nowrap">
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('ruas.detail', id_ruas=r.id_ruas) }}" title="Detail" aria-label="Detail"><i class="bi bi-eye"></i></a>
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('ruas.edit', id_ruas=r.id_ruas) }}" title="Ubah" aria-label="Ubah"><i class="bi bi-pencil"></i></a>
+          {% if current_user.role == 'admin' %}
+          {{ delete_button(url_for('ruas.hapus', id_ruas=r.id_ruas), 'Hapus', 'Hapus ruas ' ~ r.kode_ruas ~ '?') }}
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="text-center text-muted py-4">Tidak ada data ruas jalan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(pg) }}
+{% endblock %}

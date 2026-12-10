@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Training Model{% endblock %}
+{% block page_title %}Training Model Naive Bayes{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Data Latih Tersedia</div>
+      <div class="card-body">
+        <dl class="dl-grid mb-3">
+          <dt>Data berlabel</dt><dd><strong>{{ jumlah }}</strong> data kerusakan</dd>
+          <dt>Belum berlabel</dt><dd>{{ belum_berlabel }} data (tidak ikut training)</dd>
+        </dl>
+        <table class="table table-bordered table-sm mb-3">
+          <thead><tr><th>Kelas</th><th class="num">Jumlah</th><th class="num">Proporsi</th></tr></thead>
+          <tbody>
+          {% for k, v in distribusi.items() %}
+            <tr><td>{{ k }}</td><td class="num">{{ v }}</td><td class="num">{{ ((v / jumlah) if jumlah else 0)|persen(1) }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="small text-muted mb-0">Fitur: jenis permukaan, fungsi jalan, jenis kerusakan, tingkat kerusakan, riwayat penanganan
+          (one-hot encoding) serta persentase kerusakan, panjang kerusakan, volume lalu lintas (numerik, distribusi Gaussian).</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Latih Model Baru</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('training.latih') }}" class="needs-validation" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label required d-block">Rasio Pembagian Data (latih : uji)</label>
+            {% for r in rasio_opsi %}
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="rasio" id="rasio{{ loop.index }}" value="{{ r }}" {{ 'checked' if loop.first }} required>
+              <label class="form-check-label" for="rasio{{ loop.index }}">{{ r }}</label>
+            </div>
+            {% endfor %}
+            <div class="form-text">Stratified split dengan random_state = {{ C.RANDOM_STATE }} (hasil dapat direproduksi).</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="nama_model">Nama Model</label>
+            <input class="form-control" id="nama_model" name="nama_model" maxlength="100" placeholder="Contoh: GaussianNB Data 2023-2026">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="deskripsi">Deskripsi</label>
+            <textarea class="form-control" id="deskripsi" name="deskripsi" rows="2" maxlength="500"></textarea>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" value="1" id="aktifkan" name="aktifkan" checked>
+            <label class="form-check-label" for="aktifkan">Jadikan model aktif setelah training</label>
+          </div>
+          <button class="btn btn-primary" type="submit" data-loading="Melatih model..." {{ 'disabled' if jumlah < 15 }}>
+            <i class="bi bi-play-circle me-1"></i>Mulai Training</button>
+          {% if jumlah < 15 %}<div class="text-danger small mt-2">Minimal 15 data berlabel diperlukan.</div>{% endif %}
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Riwayat Model</div>
+  <div class="table-wrap border-0">
+    <table class="table table-bordered table-hover align-middle">
+      <thead><tr>
+        <th>ID</th><th>Nama Model</th><th>Tanggal Training</th><th>Rasio</th><th class="num">Latih / Uji</th>
+        <th class="num">Akurasi</th><th class="num">F1 Macro</th><th class="num">Dipakai</th><th>Status</th><th>Aksi</th>
+      </tr></thead>
+      <tbody>
+      {% for m in models %}
+        <tr>
+          <td>{{ m.id_model }}</td>
+          <td><a href="{{ url_for('training.detail', id_model=m.id_model) }}">{{ m.nama_model }}</a>{% if m.deskripsi %}<div class="small text-muted">{{ m.deskripsi }}</div>{% endif %}</td>
+          <td class="nowrap">{{ m.tanggal_training|tgl(true) }}</td>
+          <td>{{ m.rasio_split }}</td>
+          <td class="num">{{ m.jumlah_data_training }} / {{ m.jumlah_data_testing }}</td>
+          <td class="num">{{ m.accuracy|persen }}</td>
+          <td class="num">{{ m.f1_macro|persen }}</td>
+          <td class="num">{{ m.jml_prediksi }}</td>
+          <td>{% if m.status == 'aktif' %}<span class="badge text-bg-primary" style="background: var(--accent) !important">Aktif</span>{% else %}<span class="badge badge-neutral">Arsip</span>{% endif %}</td>
+          <td class="nowrap">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('training.detail', id_model=m.id_model) }}">Evaluasi</a>
+            {% if m.status != 'aktif' %}
+            <form method="post" action="{{ url_for('training.aktifkan', id_model=m.id_model) }}" class="d-inline" data-confirm="Jadikan model ini sebagai model aktif?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-primary" type="submit">Aktifkan</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="10" class="text-center text-muted py-4">Belum ada model. Latih model pertama di atas.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

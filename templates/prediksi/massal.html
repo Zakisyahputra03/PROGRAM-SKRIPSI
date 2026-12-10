@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Prediksi Massal{% endblock %}
+{% block page_title %}Prediksi Massal Data Kerusakan{% endblock %}
+{% block content %}
+{% if not model %}
+<div class="alert alert-warning">Belum ada model aktif. Training model terlebih dahulu.</div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Jalankan Prediksi</div>
+      <div class="card-body">
+        <form method="post" data-confirm="Jalankan prediksi massal sekarang?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="cakupan" id="c1" value="belum_berlabel" checked>
+            <label class="form-check-label" for="c1">Hanya data belum berlabel <span class="text-muted">({{ jml_belum }} data)</span></label>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="radio" name="cakupan" id="c2" value="semua">
+            <label class="form-check-label" for="c2">Semua data kerusakan <span class="text-muted">({{ jml_semua }} data, untuk perbandingan dengan label aktual)</span></label>
+          </div>
+          <button class="btn btn-primary" type="submit" data-loading="Memproses..." {{ 'disabled' if not model }}>
+            <i class="bi bi-collection me-1"></i>Prediksi Massal</button>
+        </form>
+        {% if model %}<p class="small text-muted mt-3 mb-0">Model aktif: {{ model.nama_model }} (akurasi {{ model.accuracy|persen }}). Setiap hasil disimpan ke tabel hasil prediksi.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% if hasil %}
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Ringkasan Hasil</div>
+      <div class="card-body">
+        <p>{{ hasil.jumlah }} data diprediksi dalam {{ hasil.waktu_ms }} ms.</p>
+        <table class="table table-bordered">
+          <thead><tr><th>Prioritas</th><th class="num">Jumlah</th></tr></thead>
+          <tbody>{% for k, v in hasil.distribusi.items() %}<tr><td>{{ badge(k) }}</td><td class="num">{{ v }}</td></tr>{% endfor %}</tbody>
+        </table>
+        {% if hasil.berlabel %}
+        <p class="small mb-2">Dari {{ hasil.berlabel }} data yang memiliki label aktual, {{ hasil.cocok }} prediksi sesuai
+          ({{ (hasil.cocok / hasil.berlabel)|persen(1) }}).</p>
+        {% endif %}
+        <a href="{{ url_for('laporan.prioritas') }}" class="btn btn-sm btn-outline-primary">Lihat Daftar Prioritas Ruas</a>
+        <a href="{{ url_for('laporan.hasil', sumber='data') }}" class="btn btn-sm btn-outline-secondary">Lihat Hasil Prediksi</a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

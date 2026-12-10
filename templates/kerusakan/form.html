@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "macros.html" import options %}
+{% set judul = 'Tambah Data Kerusakan' if mode == 'tambah' else 'Ubah Data Kerusakan' %}
+{% block title %}{{ judul }}{% endblock %}
+{% block page_title %}{{ judul }}{% endblock %}
+{% block actions %}<a href="{{ url_for('kerusakan.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali</a>{% endblock %}
+{% block content %}
+{% set nf = C.NUMERIC_FEATURES %}
+<div class="card">
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-8">
+          <label class="form-label required" for="id_ruas">Ruas Jalan</label>
+          <select class="form-select" id="id_ruas" name="id_ruas" required>
+            <option value="">-- Pilih ruas jalan --</option>
+            {% for r in ruas %}
+            <option value="{{ r.id_ruas }}" {{ 'selected' if data.id_ruas == r.id_ruas }}>{{ r.kode_ruas }} &mdash; {{ r.nama_ruas }} ({{ r.kecamatan }})</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Jenis permukaan dan fungsi jalan mengikuti data ruas. Ruas belum ada? <a href="{{ url_for('ruas.tambah') }}">Tambah ruas</a>.</div>
+          <div class="invalid-feedback">Pilih ruas jalan.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label required" for="tanggal_survei">Tanggal Survei</label>
+          <input type="date" class="form-control" id="tanggal_survei" name="tanggal_survei" required
+                 value="{{ data.tanggal_survei.isoformat() if data.tanggal_survei and data.tanggal_survei.isoformat is defined else (data.tanggal_survei or '') }}"
+                 min="2000-01-01" max="{{ now.strftime('%Y-%m-%d') }}">
+          <div class="invalid-feedback">Tanggal survei wajib diisi dan tidak boleh di masa depan.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label required" for="jenis_kerusakan">Jenis Kerusakan</label>
+          <select class="form-select" id="jenis_kerusakan" name="jenis_kerusakan" required>{{ options(C.JENIS_KERUSAKAN, data.jenis_kerusakan, '-- Pilih --') }}</select>
+          <div class="invalid-feedback">Pilih jenis kerusakan.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label required" for="tingkat_kerusakan">Tingkat Kerusakan</label>
+          <select class="form-select" id="tingkat_kerusakan" name="tingkat_kerusakan" required>{{ options(C.TINGKAT_KERUSAKAN, data.tingkat_kerusakan, '-- Pilih --') }}</select>
+          <div class="invalid-feedback">Pilih tingkat kerusakan.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label required" for="riwayat_penanganan">Riwayat Penanganan</label>
+          <select class="form-select" id="riwayat_penanganan" name="riwayat_penanganan" required>{{ options(C.RIWAYAT_PENANGANAN, data.riwayat_penanganan, '-- Pilih --') }}</select>
+          <div class="invalid-feedback">Pilih riwayat penanganan.</div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label required" for="persentase_kerusakan">Persentase Kerusakan (%)</label>
+          <input type="number" class="form-control" id="persentase_kerusakan" name="persentase_kerusakan" required
+                 value="{{ data.persentase_kerusakan if data.persentase_kerusakan is not none else '' }}"
+                 min="{{ nf.persentase_kerusakan[0] }}" max="{{ nf.persentase_kerusakan[1] }}" step="0.01">
+          <div class="invalid-feedback">Isi 0 - 100.</div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label required" for="panjang_kerusakan">Panjang Kerusakan (m)</label>
+          <input type="number" class="form-control" id="panjang_kerusakan" name="panjang_kerusakan" required
+                 value="{{ data.panjang_kerusakan if data.panjang_kerusakan is not none else '' }}"
+                 min="{{ nf.panjang_kerusakan[0] }}" max="{{ nf.panjang_kerusakan[1] }}" step="0.01">
+          <div class="invalid-feedback">Isi 0 - 10.000 m.</div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="lebar_kerusakan">Lebar Kerusakan (m)</label>
+          <input type="number" class="form-control" id="lebar_kerusakan" name="lebar_kerusakan"
+                 value="{{ data.lebar_kerusakan if data.lebar_kerusakan is not none else '' }}" min="0" max="100" step="0.01">
+          <div class="invalid-feedback">Isi 0 - 100 m.</div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label required" for="volume_lalu_lintas">Volume Lalu Lintas (kend/hari)</label>
+          <input type="number" class="form-control" id="volume_lalu_lintas" name="volume_lalu_lintas" required
+                 value="{{ data.volume_lalu_lintas if data.volume_lalu_lintas is not none else '' }}"
+                 min="{{ nf.volume_lalu_lintas[0]|int }}" max="{{ nf.volume_lalu_lintas[1]|int }}" step="1">
+          <div class="invalid-feedback">Bilangan bulat 0 - 200.000.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="prioritas">Prioritas Aktual (label)</label>
+          <select class="form-select" id="prioritas" name="prioritas">{{ options(C.PRIORITAS, data.prioritas, '-- Belum diketahui --') }}</select>
+          <div class="form-text">Kosongkan bila prioritas belum ditetapkan; data dapat diprediksi oleh sistem.</div>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label" for="foto">Foto Dokumentasi (opsional)</label>
+          <input type="file" class="form-control" id="foto" name="foto" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+          <div class="form-text">Format JPG/PNG, maksimal 2 MB.</div>
+          {% if data.foto_dokumentasi %}
+          <div class="mt-2 d-flex align-items-center gap-3">
+            <img src="{{ url_for('kerusakan.foto', filename=data.foto_dokumentasi) }}" alt="Foto saat ini" style="height: 70px" class="border rounded">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" value="1" id="hapus_foto" name="hapus_foto">
+              <label class="form-check-label" for="hapus_foto">Hapus foto saat ini</label>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="keterangan">Keterangan</label>
+          <textarea class="form-control" id="keterangan" name="keterangan" rows="2" maxlength="1000">{{ data.keterangan or '' }}</textarea>
+        </div>
+      </div>
+      <hr>
+      <button class="btn btn-primary" type="submit" data-loading="Menyimpan..."><i class="bi bi-save me-1"></i>Simpan</button>
+      <a href="{{ url_for('kerusakan.index') }}" class="btn btn-outline-secondary">Batal</a>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('foto').addEventListener('change', function () {
+    const f = this.files[0];
+    this.setCustomValidity('');
+    if (f && f.size > 2 * 1024 * 1024) { this.setCustomValidity('Ukuran foto maksimal 2 MB'); alert('Ukuran foto maksimal 2 MB.'); this.value = ''; }
+  });
+</script>
+{% endblock %}

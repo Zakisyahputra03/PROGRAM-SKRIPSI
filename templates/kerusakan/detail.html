@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge, prob_bars %}
+{% block title %}Detail Kerusakan{% endblock %}
+{% block page_title %}Detail Data Kerusakan{% endblock %}
+{% block actions %}
+<form method="post" action="{{ url_for('prediksi.per_kerusakan', id_kerusakan=k.id_kerusakan) }}" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn btn-primary btn-sm" type="submit" data-loading="Memprediksi..."><i class="bi bi-calculator me-1"></i>Prediksi Prioritas Data Ini</button>
+</form>
+<a href="{{ url_for('kerusakan.edit', id_kerusakan=k.id_kerusakan) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Ubah</a>
+<a href="{{ url_for('kerusakan.index') }}" class="btn btn-outline-secondary btn-sm">Kembali</a>
+{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Data Survei</div>
+      <div class="card-body">
+        <dl class="dl-grid">
+          <dt>Ruas</dt><dd><a href="{{ url_for('ruas.detail', id_ruas=k.id_ruas) }}">{{ k.kode_ruas }}</a> &mdash; {{ k.nama_ruas }}</dd>
+          <dt>Kecamatan</dt><dd>{{ k.kecamatan }}</dd>
+          <dt>Tanggal Survei</dt><dd>{{ k.tanggal_survei|tgl }}</dd>
+          <dt>Jenis Permukaan</dt><dd>{{ k.jenis_permukaan }}</dd>
+          <dt>Fungsi Jalan</dt><dd>{{ k.fungsi_jalan }}</dd>
+          <dt>Jenis Kerusakan</dt><dd>{{ k.jenis_kerusakan }}</dd>
+          <dt>Tingkat Kerusakan</dt><dd>{{ k.tingkat_kerusakan }}</dd>
+          <dt>Persentase Kerusakan</dt><dd>{{ k.persentase_kerusakan|angka(2) }}%</dd>
+          <dt>Panjang / Lebar</dt><dd>{{ k.panjang_kerusakan|angka(2) }} m / {{ k.lebar_kerusakan|angka(2) }} m</dd>
+          <dt>Volume Lalu Lintas</dt><dd>{{ k.volume_lalu_lintas|angka }} kend/hari</dd>
+          <dt>Riwayat Penanganan</dt><dd>{{ k.riwayat_penanganan }}</dd>
+          <dt>Prioritas Aktual</dt><dd>{{ badge(k.prioritas) }}</dd>
+          <dt>Prediksi Terakhir</dt><dd>{{ badge(k.prioritas_prediksi) }}</dd>
+          <dt>Surveyor</dt><dd>{{ k.nama_surveyor or '-' }}</dd>
+          <dt>Keterangan</dt><dd>{{ k.keterangan or '-' }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Foto Dokumentasi</div>
+      <div class="card-body text-center">
+        {% if k.foto_dokumentasi %}
+          <img class="foto-dok" src="{{ url_for('kerusakan.foto', filename=k.foto_dokumentasi) }}" alt="Foto kerusakan {{ k.kode_ruas }}">
+        {% else %}
+          <p class="text-muted my-5">Belum ada foto dokumentasi.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-header">Riwayat Prediksi</div>
+  <div class="table-wrap border-0">
+    <table class="table table-bordered align-middle">
+      <thead><tr><th>Tanggal</th><th>Model</th><th>Hasil</th><th>Probabilitas (T / S / R)</th><th>Oleh</th><th></th></tr></thead>
+      <tbody>
+      {% for p in riwayat %}
+        <tr>
+          <td class="nowrap">{{ p.tanggal_prediksi|tgl(true) }}</td>
+          <td>{{ p.nama_model }}</td>
+          <td>{{ badge(p.prioritas_prediksi) }}</td>
+          <td class="nowrap">{{ prob_bars(p.probabilitas_tinggi, p.probabilitas_sedang, p.probabilitas_rendah) }}
+            <span class="small text-muted">{{ p.probabilitas_tinggi|persen(1) }} / {{ p.probabilitas_sedang|persen(1) }} / {{ p.probabilitas_rendah|persen(1) }}</span></td>
+          <td>{{ p.nama_user or '-' }}</td>
+          <td><a href="{{ url_for('prediksi.penjelasan', id_prediksi=p.id_prediksi) }}" class="btn btn-sm btn-outline-secondary">Perhitungan</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-3">Data ini belum pernah diprediksi.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

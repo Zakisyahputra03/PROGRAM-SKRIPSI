@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros.html" import delete_button %}
+{% block title %}Pengguna{% endblock %}
+{% block page_title %}Manajemen Pengguna{% endblock %}
+{% block actions %}<a href="{{ url_for('users.tambah') }}" class="btn btn-primary btn-sm"><i class="bi bi-person-plus me-1"></i>Tambah Pengguna</a>{% endblock %}
+{% block content %}
+<div class="table-wrap">
+  <table class="table table-bordered table-hover align-middle">
+    <thead><tr><th>Username</th><th>Nama Lengkap</th><th>Email</th><th>Role</th><th>Login Terakhir</th><th>Status</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for u in rows %}
+      <tr>
+        <td>{{ u.username }}</td><td>{{ u.nama_lengkap }}</td><td>{{ u.email or '-' }}</td>
+        <td class="text-capitalize">{{ u.role }}</td><td class="nowrap">{{ u.last_login|tgl(true) }}</td>
+        <td>{% if u.wajib_ganti_password %}<span class="badge badge-neutral">Wajib ganti password</span>{% else %}-{% endif %}</td>
+        <td class="nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('users.edit', id_user=u.id_user) }}" aria-label="Ubah"><i class="bi bi-pencil"></i></a>
+          {% if u.id_user != current_user.id %}{{ delete_button(url_for('users.hapus', id_user=u.id_user), 'Hapus', 'Hapus pengguna ' ~ u.username ~ '?') }}{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

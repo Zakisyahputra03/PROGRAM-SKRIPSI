@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "macros.html" import options, pagination, badge %}
+{% block title %}Daftar Prioritas Ruas{% endblock %}
+{% block page_title %}Daftar Ruas Berdasarkan Prioritas Penanganan{% endblock %}
+{% set qs = request.query_string.decode() %}
+{% block actions %}
+<a class="btn btn-sm btn-outline-success" href="{{ url_for('laporan.prioritas_export', fmt='xlsx') }}{{ '?' ~ qs if qs }}"><i class="bi bi-file-earmark-excel me-1"></i>Ekspor Excel</a>
+<a class="btn btn-sm btn-outline-danger" href="{{ url_for('laporan.prioritas_export', fmt='pdf') }}{{ '?' ~ qs if qs }}"><i class="bi bi-file-earmark-pdf me-1"></i>Ekspor PDF</a>
+{% endblock %}
+{% block content %}
+<form class="filter-bar row g-2 align-items-end" method="get">
+  <div class="col-12 col-md-4"><label class="form-label" for="q">Cari kode / nama ruas</label><input class="form-control form-control-sm" id="q" name="q" value="{{ f.q }}" maxlength="100"></div>
+  <div class="col-4 col-md-2"><label class="form-label" for="tahun">Tahun survei</label>
+    <select class="form-select form-select-sm" id="tahun" name="tahun" data-autosubmit>{{ options(years, f.tahun, 'Semua') }}</select></div>
+  <div class="col-8 col-md-3"><label class="form-label" for="kecamatan">Kecamatan</label>
+    <select class="form-select form-select-sm" id="kecamatan" name="kecamatan" data-autosubmit>{{ options(kecamatan, f.kecamatan, 'Semua') }}</select></div>
+  <div class="col-6 col-md-1"><label class="form-label" for="prioritas_final">Prioritas</label>
+    <select class="form-select form-select-sm" id="prioritas_final" name="prioritas_final" data-autosubmit>{{ options(C.PRIORITAS, f.prioritas_final, 'Semua') }}</select></div>
+  <div class="col-6 col-md-2 d-flex gap-1">
+    <button class="btn btn-sm btn-primary flex-fill" type="submit"><i class="bi bi-search"></i> Cari</button>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('laporan.prioritas') }}">Reset</a>
+  </div>
+</form>
+<p class="small text-muted">Urutan: Tinggi &rarr; Sedang &rarr; Rendah, lalu persentase kerusakan dan volume lalu lintas terbesar. Sumber prioritas: label aktual, atau hasil prediksi terakhir jika belum berlabel.</p>
+
+<div class="table-wrap">
+  <table class="table table-bordered table-hover align-middle">
+    <thead><tr><th>No</th><th>Kode / Nama Ruas</th><th>Kecamatan</th><th>Tgl Survei</th><th>Jenis</th><th>Tingkat</th>
+      <th class="num">%</th><th class="num">Volume LL</th><th>Prioritas</th><th>Sumber</th><th>Rekomendasi</th></tr></thead>
+    <tbody>
+    {% for k in rows %}
+      <tr>
+        <td>{{ pg.start + loop.index0 }}</td>
+        <td><a href="{{ url_for('kerusakan.detail', id_kerusakan=k.id_kerusakan) }}">{{ k.kode_ruas }}</a><div class="small text-muted">{{ k.nama_ruas }}</div></td>
+        <td>{{ k.kecamatan }}</td>
+        <td class="nowrap">{{ k.tanggal_survei|tgl }}</td>
+        <td>{{ k.jenis_kerusakan }}</td>
+        <td>{{ k.tingkat_kerusakan }}</td>
+        <td class="num">{{ k.persentase_kerusakan|angka(1) }}</td>
+        <td class="num">{{ k.volume_lalu_lintas|angka }}</td>
+        <td>{{ badge(k.prioritas_final) }}</td>
+        <td class="small">{{ k.sumber_prioritas or '-' }}</td>
+        <td class="small">{{ rekomendasi.get(k.prioritas_final, 'Perlu diprediksi') }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="11" class="text-center text-muted py-4">Tidak ada data.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(pg) }}
+{% endblock %}

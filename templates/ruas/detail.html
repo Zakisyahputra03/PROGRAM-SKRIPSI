@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Ruas {{ r.kode_ruas }}{% endblock %}
+{% block page_title %}Ruas {{ r.kode_ruas }}{% endblock %}
+{% block actions %}
+<a href="{{ url_for('kerusakan.tambah', id_ruas=r.id_ruas) }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Tambah Data Kerusakan</a>
+<a href="{{ url_for('ruas.edit', id_ruas=r.id_ruas) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Ubah</a>
+<a href="{{ url_for('ruas.index') }}" class="btn btn-outline-secondary btn-sm">Kembali</a>
+{% endblock %}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-header">Informasi Ruas</div>
+  <div class="card-body">
+    <dl class="dl-grid">
+      <dt>Nama Ruas</dt><dd>{{ r.nama_ruas }}</dd>
+      <dt>Kecamatan / Kelurahan</dt><dd>{{ r.kecamatan }}{{ ' / ' ~ r.kelurahan if r.kelurahan }}</dd>
+      <dt>Fungsi Jalan</dt><dd>{{ r.fungsi_jalan }}</dd>
+      <dt>Jenis Permukaan</dt><dd>{{ r.jenis_permukaan }}</dd>
+      <dt>Panjang / Lebar</dt><dd>{{ r.panjang_ruas|angka(2) }} m / {{ r.lebar_jalan|angka(2) }} m</dd>
+      <dt>Koordinat</dt><dd>{{ r.koordinat_awal or '-' }} &rarr; {{ r.koordinat_akhir or '-' }}</dd>
+      <dt>Diperbarui</dt><dd>{{ r.updated_at|tgl(true) }}</dd>
+    </dl>
+  </div>
+</div>
+<div class="card">
+  <div class="card-header">Riwayat Data Kerusakan ({{ kerusakan|length }})</div>
+  <div class="table-wrap border-0">
+    <table class="table table-bordered table-hover align-middle">
+      <thead><tr><th>Tgl Survei</th><th>Jenis</th><th>Tingkat</th><th class="num">Persentase</th><th class="num">Panjang (m)</th><th>Prioritas Aktual</th><th>Prediksi Terakhir</th><th></th></tr></thead>
+      <tbody>
+      {% for k in kerusakan %}
+        <tr>
+          <td class="nowrap">{{ k.tanggal_survei|tgl }}</td><td>{{ k.jenis_kerusakan }}</td><td>{{ k.tingkat_kerusakan }}</td>
+          <td class="num">{{ k.persentase_kerusakan|angka(1) }}%</td><td class="num">{{ k.panjang_kerusakan|angka(0) }}</td>
+          <td>{{ badge(k.prioritas) }}</td><td>{{ badge(k.prioritas_prediksi) }}</td>
+          <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('kerusakan.detail', id_kerusakan=k.id_kerusakan) }}" aria-label="Detail"><i class="bi bi-eye"></i></a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-3">Belum ada data kerusakan untuk ruas ini.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "macros.html" import options, pagination, badge, prob_bars %}
+{% block title %}Hasil Prediksi{% endblock %}
+{% block page_title %}Laporan Hasil Prediksi{% endblock %}
+{% set qs = request.query_string.decode() %}
+{% block actions %}
+<a class="btn btn-sm btn-outline-success" href="{{ url_for('laporan.hasil_export', fmt='xlsx') }}{{ '?' ~ qs if qs }}"><i class="bi bi-file-earmark-excel me-1"></i>Ekspor Excel</a>
+<a class="btn btn-sm btn-outline-danger" href="{{ url_for('laporan.hasil_export', fmt='pdf') }}{{ '?' ~ qs if qs }}"><i class="bi bi-file-earmark-pdf me-1"></i>Ekspor PDF</a>
+{% endblock %}
+{% block content %}
+<form class="filter-bar row g-2 align-items-end" method="get">
+  <div class="col-6 col-md-2"><label class="form-label" for="dari">Dari tanggal</label><input type="date" class="form-control form-control-sm" id="dari" name="dari" value="{{ f.dari }}"></div>
+  <div class="col-6 col-md-2"><label class="form-label" for="sampai">Sampai tanggal</label><input type="date" class="form-control form-control-sm" id="sampai" name="sampai" value="{{ f.sampai }}"></div>
+  <div class="col-6 col-md-1"><label class="form-label" for="prioritas">Prioritas</label>
+    <select class="form-select form-select-sm" id="prioritas" name="prioritas">{{ options(C.PRIORITAS, f.prioritas, 'Semua') }}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label" for="kecamatan">Kecamatan</label>
+    <select class="form-select form-select-sm" id="kecamatan" name="kecamatan">{{ options(kecamatan, f.kecamatan, 'Semua') }}</select></div>
+  <div class="col-6 col-md-1"><label class="form-label" for="sumber">Sumber</label>
+    <select class="form-select form-select-sm" id="sumber" name="sumber">
+      <option value="">Semua</option>
+      <option value="data" {{ 'selected' if f.sumber == 'data' }}>Data kerusakan</option>
+      <option value="manual" {{ 'selected' if f.sumber == 'manual' }}>Manual</option>
+    </select></div>
+  <div class="col-6 col-md-2"><label class="form-label" for="id_model">Model</label>
+    <select class="form-select form-select-sm" id="id_model" name="id_model">
+      <option value="">Semua</option>
+      {% for m in models %}<option value="{{ m.id_model }}" {{ 'selected' if f.id_model == m.id_model|string }}>#{{ m.id_model }} {{ m.nama_model }}</option>{% endfor %}
+    </select></div>
+  <div class="col-12 col-md-2 d-flex gap-1">
+    <input class="form-control form-control-sm" name="q" value="{{ f.q }}" placeholder="Cari..." maxlength="100" aria-label="Cari">
+    <button class="btn btn-sm btn-primary" type="submit" aria-label="Terapkan filter"><i class="bi bi-funnel"></i></button>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('laporan.hasil') }}" aria-label="Reset filter"><i class="bi bi-x-lg"></i></a>
+  </div>
+</form>
+
+<div class="table-wrap">
+  <table class="table table-bordered table-hover align-middle">
+    <thead><tr><th>No</th><th>Waktu</th><th>Ruas / Keterangan</th><th>Kecamatan</th><th>Tingkat</th><th class="num">%</th>
+      <th>Prediksi</th><th>Aktual</th><th>Probabilitas (T / S / R)</th><th>Model</th><th>Oleh</th><th></th></tr></thead>
+    <tbody>
+    {% for p in rows %}
+      <tr>
+        <td>{{ pg.start + loop.index0 }}</td>
+        <td class="nowrap">{{ p.tanggal_prediksi|tgl(true) }}</td>
+        <td>{% if p.kode_ruas %}<a href="{{ url_for('kerusakan.detail', id_kerusakan=p.id_kerusakan) }}">{{ p.kode_ruas }}</a><div class="small text-muted">{{ p.nama_ruas }}</div>{% else %}<span class="text-muted">Manual</span><div class="small">{{ p.keterangan or '' }}</div>{% endif %}</td>
+        <td>{{ p.kecamatan or '-' }}</td>
+        <td>{{ p.input.tingkat_kerusakan }}</td>
+        <td class="num">{{ p.input.persentase_kerusakan|angka(1) }}</td>
+        <td>{{ badge(p.prioritas_prediksi) }}</td>
+        <td>{{ badge(p.prioritas_aktual) if p.kode_ruas else '-' }}</td>
+        <td class="nowrap">{{ prob_bars(p.probabilitas_tinggi, p.probabilitas_sedang, p.probabilitas_rendah) }}
+          <span class="small text-muted">{{ p.probabilitas_tinggi|persen(1) }} / {{ p.probabilitas_sedang|persen(1) }} / {{ p.probabilitas_rendah|persen(1) }}</span></td>
+        <td class="small">{{ p.nama_model }}</td>
+        <td class="small">{{ p.nama_user or '-' }}</td>
+        <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('prediksi.penjelasan', id_prediksi=p.id_prediksi) }}" title="Perhitungan" aria-label="Perhitungan"><i class="bi bi-journal-text"></i></a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="12" class="text-center text-muted py-4">Tidak ada hasil prediksi.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(pg) }}
+{% endblock %}

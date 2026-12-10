@@ -1,0 +1,46 @@
+{% macro badge(p) -%}
+  {%- if p == 'Tinggi' -%}<span class="badge badge-tinggi">Tinggi</span>
+  {%- elif p == 'Sedang' -%}<span class="badge badge-sedang">Sedang</span>
+  {%- elif p == 'Rendah' -%}<span class="badge badge-rendah">Rendah</span>
+  {%- else -%}<span class="text-muted small">Belum ada</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro options(items, selected, placeholder=None) -%}
+  {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
+  {% for it in items %}<option value="{{ it }}" {{ 'selected' if (selected|string) == (it|string) }}>{{ it }}</option>{% endfor %}
+{%- endmacro %}
+
+{% macro pagination(pg) -%}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+  <div class="small text-muted">Menampilkan {{ pg.start }}&ndash;{{ pg.end }} dari {{ pg.total }} data</div>
+  {% if pg.pages > 1 %}
+  <nav aria-label="Halaman">
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {{ 'disabled' if pg.page <= 1 }}"><a class="page-link" href="{{ pg.url(pg.page - 1) }}">&laquo;</a></li>
+      {% if pg.window()[0] > 1 %}<li class="page-item"><a class="page-link" href="{{ pg.url(1) }}">1</a></li>
+        {% if pg.window()[0] > 2 %}<li class="page-item disabled"><span class="page-link">&hellip;</span></li>{% endif %}{% endif %}
+      {% for p in pg.window() %}
+      <li class="page-item {{ 'active' if p == pg.page }}"><a class="page-link" href="{{ pg.url(p) }}">{{ p }}</a></li>
+      {% endfor %}
+      {% if pg.window()[-1] < pg.pages %}
+        {% if pg.window()[-1] < pg.pages - 1 %}<li class="page-item disabled"><span class="page-link">&hellip;</span></li>{% endif %}
+        <li class="page-item"><a class="page-link" href="{{ pg.url(pg.pages) }}">{{ pg.pages }}</a></li>{% endif %}
+      <li class="page-item {{ 'disabled' if pg.page >= pg.pages }}"><a class="page-link" href="{{ pg.url(pg.page + 1) }}">&raquo;</a></li>
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro delete_button(action, label, confirm_text) -%}
+<form method="post" action="{{ action }}" class="d-inline" data-confirm="{{ confirm_text }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ label }}" aria-label="{{ label }}"><i class="bi bi-trash"></i></button>
+</form>
+{%- endmacro %}
+
+{% macro prob_bars(pt, ps, pr) -%}
+<div class="prob-mini" title="Tinggi {{ pt|persen }} / Sedang {{ ps|persen }} / Rendah {{ pr|persen }}">
+  <span class="seg-tinggi" style="width: {{ (pt|float * 100)|round(1) }}%"></span><span class="seg-sedang" style="width: {{ (ps|float * 100)|round(1) }}%"></span><span class="seg-rendah" style="width: {{ (pr|float * 100)|round(1) }}%"></span>
+</div>
+{%- endmacro %}

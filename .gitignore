@@ -1,0 +1,13 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+logs/*
+!logs/.gitkeep
+uploads/foto/*
+uploads/import/*
+!uploads/foto/.gitkeep
+!uploads/import/.gitkeep
+ml/saved_models/*.pkl

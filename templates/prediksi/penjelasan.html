@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Perhitungan Naive Bayes{% endblock %}
+{% block page_title %}Penjelasan Perhitungan Naive Bayes{% endblock %}
+{% block actions %}
+<button class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i>Cetak</button>
+<a href="{{ url_for('prediksi.index') }}" class="btn btn-outline-secondary btn-sm">Prediksi Baru</a>
+{% endblock %}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-header">1. Data Input &mdash; Prediksi #{{ p.id_prediksi }}</div>
+  <div class="card-body">
+    <div class="row">
+      <div class="col-md-7">
+        <dl class="dl-grid">
+          {% for k, v in data.items() %}<dt>{{ labels[k] }}</dt><dd>{{ v }}</dd>{% endfor %}
+        </dl>
+      </div>
+      <div class="col-md-5 small">
+        <dl class="dl-grid">
+          <dt>Ruas</dt><dd>{{ (p.kode_ruas ~ ' - ' ~ p.nama_ruas) if p.kode_ruas else 'Prediksi manual' }}</dd>
+          <dt>Keterangan</dt><dd>{{ p.keterangan or '-' }}</dd>
+          <dt>Model</dt><dd>{{ m.nama_model }} (#{{ m.id_model }})</dd>
+          <dt>Waktu</dt><dd>{{ p.tanggal_prediksi|tgl(true) }}</dd>
+          <dt>Hasil tersimpan</dt><dd>{{ badge(p.prioritas_prediksi) }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">Rumus Gaussian Naive Bayes</div>
+  <div class="card-body small">
+    <p class="mb-1"><strong>Teorema Bayes:</strong> P(C | X) = P(C) &middot; &prod;<sub>j</sub> P(x<sub>j</sub> | C) / P(X)</p>
+    <p class="mb-1"><strong>Likelihood Gaussian:</strong> P(x<sub>j</sub> | C) = 1 / &radic;(2&pi;&sigma;&sup2;<sub>Cj</sub>) &middot; exp( &minus;(x<sub>j</sub> &minus; &mu;<sub>Cj</sub>)&sup2; / (2&sigma;&sup2;<sub>Cj</sub>) )</p>
+    <p class="mb-0 text-muted">Fitur kategorikal diubah menjadi kolom one-hot (0/1) lalu diperlakukan sebagai fitur Gaussian seperti fitur numerik.
+      Karena hasil perkalian sangat kecil, perhitungan memakai logaritma: log P(C) + &Sigma; log P(x<sub>j</sub>|C).
+      Varians ditambah var_smoothing &epsilon; = {{ '%.4g'|format(e.var_smoothing) }} agar tidak nol.</p>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">2. Probabilitas Prior P(C)</div>
+  <div class="table-wrap border-0">
+    <table class="table table-bordered">
+      <thead><tr><th>Kelas</th>{% for c in e.kelas %}<th class="num">{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody><tr><td>P(C)</td>{% for c in e.kelas %}<td class="num mono">{{ '%.4f'|format(e.prior[c]) }}</td>{% endfor %}</tr>
+      <tr><td>log P(C)</td>{% for c in e.kelas %}<td class="num mono">{{ '%.4f'|format(e.prior[c]|log) }}</td>{% endfor %}</tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">3. Likelihood Tiap Atribut P(x | C)</div>
+  <div class="table-wrap border-0">
+    <table class="table table-bordered">
+      <thead>
+        <tr><th rowspan="2">Atribut</th><th rowspan="2">Nilai</th><th colspan="{{ e.kelas|length }}" class="text-center">P(x | C)</th><th colspan="{{ e.kelas|length }}" class="text-center">log P(x | C)</th></tr>
+        <tr>{% for c in e.kelas %}<th class="num">{{ c }}</th>{% endfor %}{% for c in e.kelas %}<th class="num">{{ c }}</th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+      {% for a in e.per_atribut %}
+        <tr><td>{{ labels[a.atribut] }}</td><td>{{ a.nilai }}</td>
+          {% for c in e.kelas %}<td class="num mono">{{ a.likelihood[c]|sci }}</td>{% endfor %}
+          {% for c in e.kelas %}<td class="num mono">{{ '%.4f'|format(a.log_likelihood[c]) }}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-body small text-muted pt-2">Untuk atribut kategorikal, nilainya adalah hasil kali likelihood seluruh kolom one-hot atribut tersebut (lihat rincian di bawah).</div>
+</div>
+
+<details class="card mb-3">
+  <summary class="card-header" style="cursor: pointer">Rincian per kolom fitur: nilai x, mean &mu;, varians &sigma;&sup2;, dan likelihood</summary>
+  <div class="table-wrap border-0">
+    <table class="table table-bordered table-sm">
+      <thead>
+        <tr><th rowspan="2">Kolom</th><th rowspan="2" class="num">x</th>{% for c in e.kelas %}<th colspan="3" class="text-center">{{ c }}</th>{% endfor %}</tr>
+        <tr>{% for c in e.kelas %}<th class="num">&mu;</th><th class="num">&sigma;&sup2;</th><th class="num">P(x|C)</th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+      {% for r in e.kolom %}
+        <tr><td class="mono">{{ r.kolom }}</td><td class="num mono">{{ r.x|sci }}</td>
+          {% for c in e.kelas %}{% set q = r.per_kelas[c] %}
+            <td class="num mono">{{ q.mean|sci }}</td><td class="num mono">{{ q.var|sci }}</td><td class="num mono">{{ q.likelihood|sci }}</td>
+          {% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+
+<div class="card mb-3">
+  <div class="card-header">4. Posterior P(C | X)</div>
+  <div class="table-wrap border-0">
+    <table class="table table-bordered">
+      <thead><tr><th>Kelas</th><th class="num">log P(C) + &Sigma; log P(x|C)</th><th class="num">Posterior (dinormalisasi)</th><th></th></tr></thead>
+      <tbody>
+      {% for c in e.kelas %}
+        <tr class="{{ 'fw-semibold' if c == e.prediksi }}"><td>{{ badge(c) }}</td><td class="num mono">{{ '%.4f'|format(e.log_joint[c]) }}</td>
+          <td class="num mono">{{ e.posterior[c]|sci }} ({{ e.posterior[c]|persen }})</td><td>{{ '← terbesar' if c == e.prediksi }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-body">
+    <p class="mb-1">Posterior dinormalisasi: P(C|X) = exp(s<sub>C</sub> &minus; s<sub>max</sub>) / &Sigma;<sub>k</sub> exp(s<sub>k</sub> &minus; s<sub>max</sub>), dengan s = log P(C) + &Sigma; log P(x|C).</p>
+    <p class="mb-1"><strong>Kesimpulan:</strong> kelas dengan posterior terbesar adalah {{ badge(e.prediksi) }}. {{ rekomendasi[e.prediksi] }}</p>
+    <p class="small text-muted mb-0">Verifikasi: selisih maksimum dengan predict_proba() scikit-learn = {{ e.selisih_sklearn|sci }}.</p>
+  </div>
+</div>
+{% endblock %}

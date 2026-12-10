@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login - {{ cfg.APP_NAME }}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+{% set jam = now.hour %}
+{% set sapaan = 'Selamat pagi' if jam < 11 else ('Selamat siang' if jam < 15 else ('Selamat sore' if jam < 18 else 'Selamat malam')) %}
+{% set ikon = {'danger': 'exclamation-circle', 'warning': 'exclamation-triangle', 'success': 'check-circle', 'info': 'info-circle'} %}
+<div class="nav-progress" id="nav-progress" aria-hidden="true"></div>
+<div class="login-page">
+  <aside class="login-side">
+    <!-- garis kontur, mengingatkan pada peta topografi -->
+    <svg class="contour" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1.2">
+      <path d="M-20 120 C120 60 220 180 360 130 S620 40 820 110"/>
+      <path d="M-20 160 C130 100 230 220 370 170 S630 80 820 150"/>
+      <path d="M-20 200 C140 140 240 260 380 210 S640 120 820 190"/>
+      <path d="M560 300 C620 260 720 280 740 340 S680 440 600 420 S500 340 560 300Z"/>
+      <path d="M585 320 C630 295 700 305 712 345 S670 410 615 398 S545 345 585 320Z"/>
+      <path d="M610 340 C640 325 680 330 686 352 S662 385 630 380 S590 352 610 340Z"/>
+      <path d="M-20 470 C100 430 200 520 330 480 S560 400 820 460"/>
+      <path d="M-20 510 C110 470 210 560 340 520 S570 440 820 500"/>
+    </svg>
+    <!-- jalan berperspektif dengan marka bergerak -->
+    <svg class="road" viewBox="0 0 800 320" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="aspal" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#000" stop-opacity="0"/>
+          <stop offset=".35" stop-color="#000" stop-opacity=".18"/>
+          <stop offset="1" stop-color="#000" stop-opacity=".32"/>
+        </linearGradient>
+        <linearGradient id="marka" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f9d300" stop-opacity="0"/>
+          <stop offset=".45" stop-color="#f9d300" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#f9d300" stop-opacity="1"/>
+        </linearGradient>
+        <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#fff" stop-opacity=".25"/>
+          <stop offset="1" stop-color="#fff" stop-opacity=".35"/>
+        </linearGradient>
+      </defs>
+      <path d="M300 0 L330 0 L640 320 L-40 320 Z" fill="url(#aspal)"/>
+      <path d="M300 0 L-40 320" stroke="url(#fade)" stroke-width="2" fill="none"/>
+      <path d="M330 0 L640 320" stroke="url(#fade)" stroke-width="2" fill="none"/>
+      <path class="lane" d="M315 0 L300 320" stroke="url(#marka)" stroke-width="5" fill="none"/>
+    </svg>
+
+    <div class="inst">
+      <img src="{{ url_for('static', filename='img/logo-pu.png') }}" alt="Logo Pekerjaan Umum">
+      <div>
+        <small>Pemerintah Kota Padang</small>
+        <strong>{{ cfg.INSTANSI }}</strong>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="eyebrow">{{ cfg.APP_NAME }}</div>
+      <h1>Jalan yang tepat,<br>ditangani <em>lebih dulu.</em></h1>
+      <p>Menentukan prioritas penanganan ruas jalan Kota Padang dari data kerusakan di lapangan, dihitung dengan metode Gaussian Naive Bayes.</p>
+      <ul class="feats">
+        <li><i class="bi bi-signpost-split"></i>Pendataan ruas jalan &amp; hasil survei kerusakan</li>
+        <li><i class="bi bi-diagram-3"></i>Prediksi prioritas Tinggi, Sedang, atau Rendah</li>
+        <li><i class="bi bi-file-earmark-spreadsheet"></i>Laporan siap cetak dalam Excel dan PDF</li>
+      </ul>
+    </div>
+
+    <div class="foot">&copy; {{ now.year }} {{ cfg.INSTANSI }}</div>
+  </aside>
+
+  <main class="login-main">
+    <div class="center">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      <div class="login-card{{ ' shake' if messages | selectattr(0, 'equalto', 'danger') | list }}" id="login-card">
+        <img class="login-mark" src="{{ url_for('static', filename='img/logo-siprija.png') }}" alt="Logo {{ cfg.APP_NAME }}">
+        <div>
+          <div class="greet">{{ sapaan }}</div>
+          <h2>Masuk ke {{ cfg.APP_NAME }}</h2>
+          <p class="lead-sm">Gunakan akun yang diberikan administrator dinas.</p>
+        </div>
+        <div>
+          {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }} py-2" role="alert"><i class="bi bi-{{ ikon.get(cat, 'info-circle') }}"></i><span>{{ msg }}</span></div>
+          {% endfor %}
+        </div>
+        <form method="post" class="needs-validation" novalidate id="form-login">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label for="username" class="form-label">Username</label>
+            <div class="input-group has-validation">
+              <span class="input-group-text"><i class="bi bi-person"></i></span>
+              <input type="text" class="form-control" id="username" name="username" value="{{ username }}"
+                     maxlength="50" placeholder="Masukkan username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+              <div class="invalid-feedback">Username wajib diisi.</div>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="password" class="form-label">Password</label>
+            <div class="input-group has-validation">
+              <span class="input-group-text"><i class="bi bi-lock"></i></span>
+              <input type="password" class="form-control" id="password" name="password" maxlength="128"
+                     placeholder="Masukkan password" autocomplete="current-password" required>
+              <div class="invalid-feedback">Password wajib diisi.</div>
+            </div>
+            <div class="capslock" id="capslock" role="status"><i class="bi bi-capslock-fill"></i>Caps Lock sedang aktif</div>
+          </div>
+          <div class="form-check mb-4">
+            <input class="form-check-input" type="checkbox" id="ingat">
+            <label class="form-check-label" for="ingat">Ingat username di perangkat ini</label>
+          </div>
+          <button type="submit" class="btn btn-primary w-100" data-loading="Memeriksa...">Masuk <i class="bi bi-arrow-right ms-1"></i></button>
+        </form>
+        <p class="small text-muted mt-4 mb-0"><i class="bi bi-shield-lock me-1"></i>Sesi berakhir otomatis setelah 30 menit tidak aktif.</p>
+      </div>
+      {% endwith %}
+    </div>
+    <div class="help">Lupa password? Hubungi administrator {{ cfg.APP_NAME }}.</div>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script>
+(function () {
+  const KEY = 'siprija.username';
+  const user = document.getElementById('username');
+  const pass = document.getElementById('password');
+  const ingat = document.getElementById('ingat');
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) { /* abaikan */ }
+  if (saved) { ingat.checked = true; if (!user.value) user.value = saved; }
+  (user.value ? pass : user).focus();
+
+  document.getElementById('form-login').addEventListener('submit', function () {
+    try {
+      if (ingat.checked && user.value.trim()) localStorage.setItem(KEY, user.value.trim());
+      else localStorage.removeItem(KEY);
+    } catch (e) { /* abaikan */ }
+  });
+
+  // Peringatan Caps Lock
+  const caps = document.getElementById('capslock');
+  function cek(ev) { if (ev.getModifierState) caps.classList.toggle('show', ev.getModifierState('CapsLock')); }
+  pass.addEventListener('keydown', cek);
+  pass.addEventListener('keyup', cek);
+  pass.addEventListener('blur', function () { caps.classList.remove('show'); });
+
+  // Hapus animasi goyang agar bisa diputar ulang
+  const card = document.getElementById('login-card');
+  card.addEventListener('animationend', function (e) { if (e.animationName === 'shake') card.classList.remove('shake'); });
+})();
+</script>
+</body>
+</html>

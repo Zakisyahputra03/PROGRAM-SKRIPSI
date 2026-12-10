@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Import Data{% endblock %}
+{% block page_title %}Import Data Kerusakan{% endblock %}
+{% block actions %}<a href="{{ url_for('import_data.template') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1"></i>Unduh Template CSV</a>{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Unggah File</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('import_data.unggah') }}" enctype="multipart/form-data" class="needs-validation" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label required" for="file">File Excel (.xlsx) atau CSV</label>
+            <input type="file" class="form-control" id="file" name="file" accept=".xlsx,.csv" required>
+            <div class="form-text">Maksimal 5 MB. Baris yang lebih dulu ada di database akan ditandai sebagai duplikat.</div>
+            <div class="invalid-feedback">Pilih file .xlsx atau .csv.</div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-sm-6">
+              <label class="form-label" for="header_row">Header mulai dari baris</label>
+              <input type="number" class="form-control" id="header_row" name="header_row" min="1" max="100" placeholder="Otomatis">
+              <div class="form-text">Kosongkan untuk deteksi otomatis (mis. dataset PUPR: baris 5).</div>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="sheet">Nama sheet (Excel)</label>
+              <input type="text" class="form-control" id="sheet" name="sheet" maxlength="50" placeholder="Sheet pertama">
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit" data-loading="Membaca file..."><i class="bi bi-eye me-1"></i>Pratinjau Data</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Ketentuan Kolom</div>
+      <div class="card-body small">
+        <p class="mb-2">Nama kolom tidak peka huruf besar/kecil dan satuan dalam kurung diabaikan
+          (contoh: <span class="mono">Persentase Kerusakan (%)</span> &rarr; <span class="mono">persentase_kerusakan</span>).</p>
+        <table class="table table-bordered table-sm">
+          <thead><tr><th>Kolom</th><th>Nilai yang valid</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">kode_ruas</td><td>Wajib, huruf/angka/tanda hubung (maks. 20)</td></tr>
+            <tr><td class="mono">nama_ruas</td><td>Wajib</td></tr>
+            <tr><td class="mono">kecamatan</td><td>{{ C.KECAMATAN|join(', ') }}</td></tr>
+            <tr><td class="mono">tanggal_survei</td><td>Tanggal (YYYY-MM-DD / DD/MM/YYYY)</td></tr>
+            <tr><td class="mono">jenis_permukaan</td><td>{{ C.JENIS_PERMUKAAN|join(', ') }}</td></tr>
+            <tr><td class="mono">fungsi_jalan</td><td>{{ C.FUNGSI_JALAN|join(', ') }}</td></tr>
+            <tr><td class="mono">jenis_kerusakan</td><td>{{ C.JENIS_KERUSAKAN|join(', ') }}</td></tr>
+            <tr><td class="mono">tingkat_kerusakan</td><td>{{ C.TINGKAT_KERUSAKAN|join(', ') }}</td></tr>
+            <tr><td class="mono">riwayat_penanganan</td><td>{{ C.RIWAYAT_PENANGANAN|join(', ') }}</td></tr>
+            <tr><td class="mono">persentase_kerusakan</td><td>Angka 0 &ndash; 100</td></tr>
+            <tr><td class="mono">panjang_kerusakan</td><td>Angka 0 &ndash; 10.000 (m)</td></tr>
+            <tr><td class="mono">volume_lalu_lintas</td><td>Angka 0 &ndash; 200.000 (kend/hari)</td></tr>
+            <tr><td class="mono">prioritas</td><td>Opsional: Tinggi, Sedang, Rendah (kosong = belum berlabel)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

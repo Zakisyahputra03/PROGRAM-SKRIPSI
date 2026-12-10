@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Prediksi Prioritas{% endblock %}
+{% block page_title %}Prediksi Prioritas Penanganan{% endblock %}
+{% block content %}
+{% if not model %}
+<div class="alert alert-warning">Belum ada model aktif. {% if current_user.role == 'admin' %}<a href="{{ url_for('training.index') }}">Lakukan training model</a> terlebih dahulu.{% else %}Hubungi admin untuk melakukan training model.{% endif %}</div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Data Kerusakan Jalan</div>
+      <div class="card-body">
+        <form id="form-prediksi" class="needs-validation" novalidate>
+          <div class="row g-3">
+            {% for name, opts in kategori.items() %}
+            <div class="col-sm-6">
+              <label class="form-label required" for="{{ name }}">{{ labels[name] }}</label>
+              <select class="form-select" id="{{ name }}" name="{{ name }}" required>
+                <option value="">-- Pilih --</option>
+                {% for o in opts %}<option value="{{ o }}">{{ o }}</option>{% endfor %}
+              </select>
+              <div class="invalid-feedback">Wajib dipilih.</div>
+            </div>
+            {% endfor %}
+            {% for name, rng in numerik.items() %}
+            <div class="col-sm-6">
+              <label class="form-label required" for="{{ name }}">{{ labels[name] }}</label>
+              <input type="number" class="form-control" id="{{ name }}" name="{{ name }}" required
+                     min="{{ rng[0]|int }}" max="{{ rng[1]|int }}" step="{{ '1' if name == 'volume_lalu_lintas' else '0.01' }}">
+              <div class="form-text">Rentang {{ rng[0]|int }} &ndash; {{ rng[1]|int|angka }}</div>
+              <div class="invalid-feedback">Isi angka {{ rng[0]|int }} &ndash; {{ rng[1]|int|angka }}.</div>
+            </div>
+            {% endfor %}
+            <div class="col-12">
+              <label class="form-label" for="keterangan">Keterangan (mis. nama ruas / lokasi)</label>
+              <input class="form-control" id="keterangan" name="keterangan" maxlength="255">
+            </div>
+          </div>
+          <hr>
+          <button class="btn btn-primary" type="submit" id="btn-prediksi" {{ 'disabled' if not model }}>
+            <i class="bi bi-calculator me-1"></i>Prediksi Prioritas</button>
+          <button class="btn btn-outline-secondary" type="reset">Reset</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card" id="hasil-card">
+      <div class="card-header">Hasil Prediksi</div>
+      <div class="card-body">
+        <div id="hasil-kosong" class="text-muted py-4 text-center">Isi data lalu tekan <strong>Prediksi Prioritas</strong>.</div>
+        <div id="hasil-loading" class="text-center py-4 d-none">
+          <div class="spinner-border" role="status" style="color: var(--accent)"></div>
+          <div class="small text-muted mt-2">Menghitung probabilitas Naive Bayes...</div>
+        </div>
+        <div id="hasil-error" class="alert alert-danger d-none"></div>
+        <div id="hasil-isi" class="d-none">
+          <div class="text-center mb-3">
+            <div class="small text-muted mb-1">Prioritas penanganan</div>
+            <span id="hasil-badge" class="badge badge-lg"></span>
+          </div>
+          <div class="mb-3" id="hasil-prob"></div>
+          <div class="border rounded p-3 mb-3" style="background: #f7f8fa">
+            <div class="fw-semibold mb-1">Rekomendasi Penanganan</div>
+            <div id="hasil-rekomendasi"></div>
+          </div>
+          <div class="small text-muted mb-2" id="hasil-meta"></div>
+          <a id="hasil-penjelasan" class="btn btn-sm btn-outline-primary" href="#"><i class="bi bi-journal-text me-1"></i>Lihat Perhitungan Naive Bayes</a>
+        </div>
+      </div>
+    </div>
+    {% if model %}<p class="small text-muted mt-2">Model aktif: {{ model.nama_model }} (akurasi {{ model.accuracy|persen }}).</p>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  'use strict';
+  const form = document.getElementById('form-prediksi');
+  const btn = document.getElementById('btn-prediksi');
+  const el = (id) => document.getElementById(id);
+  const show = (id, on) => el(id).classList.toggle('d-none', !on);
+  const KELAS = ['Tinggi', 'Sedang', 'Rendah'];
+  const CLS = { Tinggi: 'tinggi', Sedang: 'sedang', Rendah: 'rendah' };
+
+  form.addEventListener('reset', () => { form.classList.remove('was-validated'); });
+
+  form.addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    form.classList.add('was-validated');
+    if (!form.checkValidity()) return;
+    const data = {};
+    new FormData(form).forEach((v, k) => { data[k] = v; });
+
+    btn.disabled = true;
+    show('hasil-kosong', false); show('hasil-isi', false); show('hasil-error', false); show('hasil-loading', true);
+    try {
+      const resp = await fetch('{{ url_for("prediksi.proses") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRFToken': SIPRIJA.csrf() },
+        body: JSON.stringify(data)
+      });
+      const res = await resp.json().catch(() => ({ ok: false, error: 'Respons server tidak valid.' }));
+      if (!res.ok) {
+        const box = el('hasil-error');
+        box.textContent = res.error || 'Prediksi gagal.';
+        if (res.detail) {
+          const ul = document.createElement('ul'); ul.className = 'mb-0 mt-1';
+          res.detail.forEach((d) => { const li = document.createElement('li'); li.textContent = d; ul.appendChild(li); });
+          box.appendChild(ul);
+        }
+        show('hasil-error', true);
+        if (resp.status === 401) setTimeout(() => { window.location = '{{ url_for("auth.login") }}'; }, 1500);
+        return;
+      }
+      const badge = el('hasil-badge');
+      badge.className = 'badge badge-lg badge-' + CLS[res.prioritas];
+      badge.textContent = res.prioritas;
+      const prob = el('hasil-prob');
+      prob.replaceChildren();
+      KELAS.forEach((k) => {
+        const pct = (res.probabilitas[k] * 100);
+        const wrap = document.createElement('div'); wrap.className = 'mb-2';
+        const lab = document.createElement('div'); lab.className = 'd-flex justify-content-between small';
+        const a = document.createElement('span'); a.textContent = k;
+        const b = document.createElement('span'); b.className = 'mono'; b.textContent = pct.toFixed(2).replace('.', ',') + '%';
+        lab.append(a, b);
+        const bar = document.createElement('div'); bar.className = 'progress';
+        bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Probabilitas ' + k);
+        bar.setAttribute('aria-valuenow', pct.toFixed(2)); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
+        const fill = document.createElement('div'); fill.className = 'progress-bar bar-' + CLS[k]; fill.style.width = pct + '%';
+        bar.appendChild(fill);
+        wrap.append(lab, bar);
+        prob.appendChild(wrap);
+      });
+      el('hasil-rekomendasi').textContent = res.rekomendasi;
+      el('hasil-meta').textContent = 'ID prediksi #' + res.id_prediksi + ' · Model: ' + res.model + ' · Waktu proses ' + res.waktu_ms + ' ms · Tersimpan di riwayat.';
+      el('hasil-penjelasan').href = res.url_penjelasan;
+      show('hasil-isi', true);
+    } catch (e) {
+      el('hasil-error').textContent = 'Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.';
+      show('hasil-error', true);
+    } finally {
+      show('hasil-loading', false);
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

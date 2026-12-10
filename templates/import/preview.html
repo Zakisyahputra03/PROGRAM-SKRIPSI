@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Pratinjau Import{% endblock %}
+{% block page_title %}Pratinjau Import Data{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="card stat stat-bar accent"><div class="label">Total baris dibaca</div><div class="value">{{ r.total }}</div><div class="hint">Header di baris {{ r.header }}{{ ', sheet ' ~ r.sheet if r.sheet }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat stat-bar rendah"><div class="label">Baris valid</div><div class="value">{{ r.valid|length }}</div><div class="hint">{{ r.berlabel }} berlabel prioritas</div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat stat-bar tinggi"><div class="label">Baris tidak valid</div><div class="value">{{ r.invalid|length }}</div><div class="hint">Tidak akan disimpan</div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat"><div class="label">File</div><div class="fw-semibold text-break">{{ r.nama_file }}</div>{% if r.sheets|length > 1 %}<div class="hint">Sheet: {{ r.sheets|join(', ') }}</div>{% endif %}</div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+    {% if r.valid %}
+    <form method="post" action="{{ url_for('import_data.simpan') }}" data-confirm="Simpan {{ r.valid|length }} baris valid ke database?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button class="btn btn-primary" type="submit" data-loading="Menyimpan..."><i class="bi bi-check2-circle me-1"></i>Konfirmasi Simpan {{ r.valid|length }} Baris Valid</button>
+    </form>
+    {% else %}
+    <span class="text-danger">Tidak ada baris valid yang dapat disimpan.</span>
+    {% endif %}
+    <form method="post" action="{{ url_for('import_data.batal') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-secondary" type="submit">Batal</button>
+    </form>
+    <span class="small text-muted ms-auto">Ruas dengan kode baru akan otomatis dibuat di Data Ruas Jalan.</span>
+  </div>
+</div>
+
+{% if r.invalid %}
+<div class="card mb-3">
+  <div class="card-header text-danger">Laporan Baris Tidak Valid ({{ r.invalid|length }})</div>
+  <div class="table-wrap border-0" style="max-height: 360px">
+    <table class="table table-bordered table-sm align-top">
+      <thead><tr><th style="width: 90px">Baris File</th><th style="width: 130px">Kode Ruas</th><th>Kesalahan</th></tr></thead>
+      <tbody>
+      {% for e in r.invalid %}
+        <tr><td>{{ e.baris }}</td><td>{{ e.kode_ruas }}</td><td><ul class="mb-0 ps-3">{% for m in e.kesalahan %}<li>{{ m }}</li>{% endfor %}</ul></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">Data Valid {% if r.valid|length > 300 %}(menampilkan 300 dari {{ r.valid|length }}){% endif %}</div>
+  <div class="table-wrap border-0" style="max-height: 520px">
+    <table class="table table-bordered table-sm">
+      <thead><tr>
+        <th>Baris</th><th>Kode</th><th>Nama Ruas</th><th>Kecamatan</th><th>Tgl Survei</th><th>Permukaan</th><th>Fungsi</th>
+        <th>Jenis</th><th>Tingkat</th><th>Riwayat</th><th class="num">%</th><th class="num">Panjang</th><th class="num">Volume</th><th>Prioritas</th>
+      </tr></thead>
+      <tbody>
+      {% for v in r.valid[:300] %}
+        <tr>
+          <td>{{ v.baris }}</td><td class="nowrap">{{ v.kode_ruas }}</td><td>{{ v.nama_ruas }}</td><td>{{ v.kecamatan }}</td>
+          <td class="nowrap">{{ v.tanggal_survei|tgl }}</td><td>{{ v.jenis_permukaan }}</td><td>{{ v.fungsi_jalan }}</td>
+          <td>{{ v.jenis_kerusakan }}</td><td>{{ v.tingkat_kerusakan }}</td><td>{{ v.riwayat_penanganan }}</td>
+          <td class="num">{{ v.persentase_kerusakan|angka(1) }}</td><td class="num">{{ v.panjang_kerusakan|angka }}</td>
+          <td class="num">{{ v.volume_lalu_lintas|angka }}</td><td>{{ badge(v.prioritas) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="14" class="text-center text-muted py-3">Tidak ada baris valid.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

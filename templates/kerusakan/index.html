@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "macros.html" import options, pagination, delete_button, badge %}
+{% block title %}Data Kerusakan{% endblock %}
+{% block page_title %}Data Kerusakan Jalan{% endblock %}
+{% block actions %}
+<a href="{{ url_for('kerusakan.tambah') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Tambah Data</a>
+{% if current_user.role == 'admin' %}<a href="{{ url_for('import_data.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-arrow-up me-1"></i>Import</a>{% endif %}
+{% endblock %}
+{% block content %}
+<form class="filter-bar row g-2 align-items-end" method="get">
+  <div class="col-12 col-md-3">
+    <label class="form-label" for="q">Cari kode / nama ruas</label>
+    <input class="form-control form-control-sm" id="q" name="q" value="{{ f.q }}" maxlength="100">
+  </div>
+  <div class="col-6 col-md-1">
+    <label class="form-label" for="tahun">Tahun</label>
+    <select class="form-select form-select-sm" id="tahun" name="tahun" data-autosubmit>{{ options(years, f.tahun, 'Semua') }}</select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="kecamatan">Kecamatan</label>
+    <select class="form-select form-select-sm" id="kecamatan" name="kecamatan" data-autosubmit>{{ options(kecamatan, f.kecamatan, 'Semua') }}</select>
+  </div>
+  <div class="col-6 col-md-1">
+    <label class="form-label" for="tingkat">Tingkat</label>
+    <select class="form-select form-select-sm" id="tingkat" name="tingkat" data-autosubmit>{{ options(C.TINGKAT_KERUSAKAN, f.tingkat, 'Semua') }}</select>
+  </div>
+  <div class="col-6 col-md-1">
+    <label class="form-label" for="jenis">Jenis</label>
+    <select class="form-select form-select-sm" id="jenis" name="jenis" data-autosubmit>{{ options(C.JENIS_KERUSAKAN, f.jenis, 'Semua') }}</select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="prioritas">Prioritas Aktual</label>
+    <select class="form-select form-select-sm" id="prioritas" name="prioritas" data-autosubmit>
+      {{ options(C.PRIORITAS, f.prioritas, 'Semua') }}
+      <option value="belum" {{ 'selected' if f.prioritas == 'belum' }}>Belum berlabel</option>
+    </select>
+  </div>
+  <div class="col-6 col-md-2 d-flex gap-1">
+    <button class="btn btn-sm btn-primary flex-fill" type="submit"><i class="bi bi-search"></i> Cari</button>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('kerusakan.index') }}">Reset</a>
+  </div>
+</form>
+
+<div class="table-wrap">
+  <table class="table table-bordered table-hover align-middle">
+    <thead><tr>
+      <th>No</th><th>Tgl Survei</th><th>Kode / Nama Ruas</th><th>Kecamatan</th><th>Jenis</th><th>Tingkat</th>
+      <th class="num">Persentase</th><th class="num">Volume LL</th><th>Prioritas Aktual</th><th>Prediksi</th><th>Aksi</th>
+    </tr></thead>
+    <tbody>
+    {% for k in rows %}
+      <tr>
+        <td>{{ pg.start + loop.index0 }}</td>
+        <td class="nowrap">{{ k.tanggal_survei|tgl }}</td>
+        <td><a href="{{ url_for('kerusakan.detail', id_kerusakan=k.id_kerusakan) }}">{{ k.kode_ruas }}</a><div class="small text-muted">{{ k.nama_ruas }}</div></td>
+        <td>{{ k.kecamatan }}</td>
+        <td>{{ k.jenis_kerusakan }}</td>
+        <td>{{ k.tingkat_kerusakan }}</td>
+        <td class="num">{{ k.persentase_kerusakan|angka(1) }}%</td>
+        <td class="num">{{ k.volume_lalu_lintas|angka }}</td>
+        <td>{{ badge(k.prioritas) }}</td>
+        <td>{{ badge(k.prioritas_prediksi) }}</td>
+        <td class="nowrap">
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('kerusakan.detail', id_kerusakan=k.id_kerusakan) }}" title="Detail" aria-label="Detail"><i class="bi bi-eye"></i></a>
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('kerusakan.edit', id_kerusakan=k.id_kerusakan) }}" title="Ubah" aria-label="Ubah"><i class="bi bi-pencil"></i></a>
+          {% if current_user.role == 'admin' %}
+          {{ delete_button(url_for('kerusakan.hapus', id_kerusakan=k.id_kerusakan), 'Hapus', 'Hapus data kerusakan ' ~ k.kode_ruas ~ ' tanggal ' ~ (k.tanggal_survei|tgl) ~ '? Riwayat prediksinya juga akan terhapus.') }}
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="11" class="text-center text-muted py-4">Tidak ada data kerusakan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(pg) }}
+{% endblock %}

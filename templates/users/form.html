@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros.html" import options %}
+{% set judul = 'Tambah Pengguna' if mode == 'tambah' else 'Ubah Pengguna' %}
+{% block title %}{{ judul }}{% endblock %}
+{% block page_title %}{{ judul }}{% endblock %}
+{% block actions %}<a href="{{ url_for('users.index') }}" class="btn btn-outline-secondary btn-sm">Kembali</a>{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 720px">
+  <div class="card-body">
+    <form method="post" class="needs-validation" novalidate autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label required" for="username">Username</label>
+          <input class="form-control" id="username" name="username" value="{{ data.username or '' }}" maxlength="50"
+                 pattern="[A-Za-z0-9_.]{3,50}" {{ 'readonly' if mode == 'edit' else 'required' }}>
+          <div class="invalid-feedback">3-50 karakter: huruf, angka, titik, garis bawah.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label required" for="role">Role</label>
+          <select class="form-select" id="role" name="role" required>{{ options(['admin', 'user'], data.role or 'user') }}</select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label required" for="nama_lengkap">Nama Lengkap</label>
+          <input class="form-control" id="nama_lengkap" name="nama_lengkap" value="{{ data.nama_lengkap or '' }}" maxlength="100" required>
+          <div class="invalid-feedback">Nama lengkap wajib diisi.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="email">Email</label>
+          <input type="email" class="form-control" id="email" name="email" value="{{ data.email or '' }}" maxlength="100">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label {{ 'required' if mode == 'tambah' }}" for="password">{{ 'Password' if mode == 'tambah' else 'Reset Password (opsional)' }}</label>
+          <input type="password" class="form-control" id="password" name="password" minlength="8" maxlength="128"
+                 pattern="(?=.*[A-Za-z])(?=.*\d).{8,}" {{ 'required' if mode == 'tambah' }} autocomplete="new-password">
+          <div class="form-text">Minimal 8 karakter, huruf dan angka. Pengguna wajib menggantinya saat login.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="konfirmasi">Ulangi Password</label>
+          <input type="password" class="form-control" id="konfirmasi" name="konfirmasi" maxlength="128" autocomplete="new-password">
+        </div>
+      </div>
+      <hr>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i>Simpan</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

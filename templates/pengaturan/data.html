@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Kelola Data{% endblock %}
+{% block page_title %}Kelola Data{% endblock %}
+{% block breadcrumb %}<p class="page-sub">Ringkasan isi database dan penghapusan seluruh data</p>{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Isi Database Saat Ini</div>
+      <div class="table-wrap border-0">
+        <table class="table align-middle">
+          <thead><tr><th>Data</th><th class="num">Jumlah</th></tr></thead>
+          <tbody>
+          {% for r in rows %}
+            <tr><td>{{ r.label }}</td><td class="num fw-semibold">{{ r.jumlah|angka }}</td></tr>
+          {% endfor %}
+            <tr><td class="fw-bold">Total</td><td class="num fw-bold">{{ total|angka }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-body pt-2 small text-muted">
+        <i class="bi bi-person-check me-1"></i>Akun pengguna tidak termasuk dan tidak akan dihapus.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card danger-zone h-100">
+      <div class="card-header"><i class="bi bi-exclamation-triangle me-1"></i>Hapus Semua Data</div>
+      <div class="card-body">
+        <p class="mb-2">Tindakan ini menghapus <strong>permanen</strong>:</p>
+        <ul class="small mb-3">
+          <li>semua ruas jalan dan data kerusakan,</li>
+          <li>semua model Naive Bayes hasil training beserta filenya,</li>
+          <li>semua hasil prediksi,</li>
+          <li>foto dokumentasi dan file import sementara.</li>
+        </ul>
+        <p class="small text-muted mb-3">Data tidak bisa dikembalikan. Unduh laporan Excel/PDF lebih dulu bila masih diperlukan.</p>
+
+        {% if total == 0 %}
+          <div class="alert alert-info mb-0"><i class="bi bi-check2-circle me-1"></i>Database sudah kosong. Mulai lagi lewat menu <a href="{{ url_for('import_data.index') }}">Import Data</a>.</div>
+        {% else %}
+        <form method="post" action="{{ url_for('pengaturan.hapus_semua') }}" id="form-reset" autocomplete="off"
+              data-confirm="Yakin menghapus {{ total }} baris data secara permanen?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label" for="konfirmasi">Ketik <code class="text-danger fw-bold">{{ konfirmasi }}</code> untuk melanjutkan</label>
+            <input class="form-control" id="konfirmasi" name="konfirmasi" maxlength="20" required spellcheck="false" autocapitalize="characters">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">Password Anda</label>
+            <div class="input-group">
+              <input type="password" class="form-control" id="password" name="password" maxlength="128" required autocomplete="current-password">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-danger" id="btn-reset" disabled data-loading="Menghapus...">
+            <i class="bi bi-trash3 me-1"></i>Hapus Semua Data</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const teks = document.getElementById('konfirmasi');
+  const pw = document.getElementById('password');
+  const btn = document.getElementById('btn-reset');
+  if (!btn) return;
+  const cek = () => { btn.disabled = !(teks.value.trim() === {{ konfirmasi|tojson }} && pw.value.length > 0); };
+  teks.addEventListener('input', cek);
+  pw.addEventListener('input', cek);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Evaluasi Model{% endblock %}
+{% block page_title %}Evaluasi Model: {{ m.nama_model }}{% endblock %}
+{% block actions %}
+{% if m.status != 'aktif' %}
+<form method="post" action="{{ url_for('training.aktifkan', id_model=m.id_model) }}" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn btn-primary btn-sm" type="submit">Jadikan Model Aktif</button>
+</form>
+{% endif %}
+<a href="{{ url_for('training.index') }}" class="btn btn-outline-secondary btn-sm">Kembali</a>
+{% endblock %}
+{% block content %}
+{% set pk = d.per_kelas %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="card stat stat-bar accent"><div class="label">Accuracy</div><div class="value">{{ m.accuracy|persen }}</div><div class="hint">Data uji: {{ m.jumlah_data_testing }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat"><div class="label">Precision (macro)</div><div class="value">{{ m.precision_macro|persen }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat"><div class="label">Recall (macro)</div><div class="value">{{ m.recall_macro|persen }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat"><div class="label">F1-Score (macro)</div><div class="value">{{ m.f1_macro|persen }}</div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Confusion Matrix (data uji)</div>
+      <div class="card-body">
+        {% set mx = namespace(v=1) %}
+        {% for row in cm.matrix %}{% for v in row %}{% if v > mx.v %}{% set mx.v = v %}{% endif %}{% endfor %}{% endfor %}
+        <table class="table table-bordered heatmap">
+          <thead>
+            <tr><th rowspan="2" class="align-middle">Aktual</th><th colspan="{{ cm.labels|length }}">Prediksi</th></tr>
+            <tr>{% for l in cm.labels %}<th>{{ l }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+          {% for row in cm.matrix %}
+            <tr><th>{{ cm.labels[loop.index0] }}</th>
+            {% for v in row %}
+              {% set a = (v / mx.v) %}
+              <td style="background: rgba(31, 78, 121, {{ '%.2f'|format(0.08 + a * 0.85) }}); color: {{ '#fff' if a > 0.5 else '#1f2933' }}">{{ v }}</td>
+            {% endfor %}</tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="small text-muted mb-0">Diagonal = prediksi benar. Warna makin gelap = jumlah makin besar.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Precision, Recall, F1-Score per Kelas</div>
+      <div class="card-body">
+        <table class="table table-bordered">
+          <thead><tr><th>Kelas</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1-Score</th><th class="num">Support</th></tr></thead>
+          <tbody>
+          {% for lab in C.PRIORITAS %}
+            <tr><td>{{ badge(lab) }}</td><td class="num">{{ pk[lab].precision|persen }}</td><td class="num">{{ pk[lab].recall|persen }}</td>
+              <td class="num">{{ pk[lab].f1|persen }}</td><td class="num">{{ pk[lab].support }}</td></tr>
+          {% endfor %}
+            <tr class="fw-semibold"><td>Macro average</td><td class="num">{{ d.macro.precision|persen }}</td><td class="num">{{ d.macro.recall|persen }}</td><td class="num">{{ d.macro.f1|persen }}</td><td class="num">{{ m.jumlah_data_testing }}</td></tr>
+          </tbody>
+        </table>
+        <div class="small fw-semibold mb-1">Classification report (scikit-learn)</div>
+        <pre class="report mb-0">{{ d.classification_report }}</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Probabilitas Prior P(C)</div>
+      <div class="card-body">
+        <table class="table table-bordered">
+          <thead><tr><th>Kelas</th><th class="num">Jumlah data latih</th><th class="num">Prior</th></tr></thead>
+          <tbody>
+          {% for lab in C.PRIORITAS %}
+            <tr><td>{{ lab }}</td><td class="num">{{ d.jumlah_per_kelas_training[lab] }}</td><td class="num mono">{{ '%.4f'|format(d.prior[lab]) }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="small text-muted mb-0">P(C) = jumlah data kelas C / total data latih ({{ m.jumlah_data_training }}).</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Preprocessing</div>
+      <div class="card-body">
+        {% set p = d.preprocessing %}
+        <dl class="dl-grid">
+          <dt>Jumlah data awal</dt><dd>{{ p.jumlah_awal }}</dd>
+          <dt>Missing value</dt><dd>{% set miss = p.missing_per_kolom.values()|sum %}{{ miss }} sel kosong; {{ p.baris_missing_dihapus }} baris dihapus</dd>
+          <dt>Duplikat dihapus</dt><dd>{{ p.duplikat_dihapus }}</dd>
+          <dt>Jumlah data bersih</dt><dd>{{ p.jumlah_akhir }}</dd>
+          <dt>Pembagian</dt><dd>{{ d.rasio }} stratified (random_state {{ d.random_state }}) &rarr; latih {{ m.jumlah_data_training }}, uji {{ m.jumlah_data_testing }}</dd>
+          <dt>Encoding</dt><dd>One-hot {{ p.jumlah_kolom_onehot }} kolom + 3 fitur numerik = {{ p.fitur_hasil_encoding|length }} fitur</dd>
+        </dl>
+        <details class="mt-2"><summary class="small">Lihat daftar fitur hasil encoding</summary>
+          <div class="mono mt-2">{{ p.fitur_hasil_encoding|join(', ') }}</div></details>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">Parameter Gaussian Fitur Numerik (mean &mu; dan varians &sigma;&sup2; per kelas)</div>
+  <div class="table-wrap border-0">
+    <table class="table table-bordered">
+      <thead><tr><th>Fitur</th>{% for lab in C.PRIORITAS %}<th class="num">&mu; {{ lab }}</th><th class="num">&sigma;&sup2; {{ lab }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for f in C.NUMERIC_FEATURES %}
+        <tr><td>{{ C.FEATURE_LABELS[f] }}</td>
+        {% for lab in C.PRIORITAS %}<td class="num mono">{{ '%.2f'|format(d.parameter_gaussian[lab][f].mean) }}</td><td class="num mono">{{ '%.2f'|format(d.parameter_gaussian[lab][f].var) }}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Hasil Prediksi pada Data Uji ({{ d.sampel_uji|length }})</div>
+  <div class="table-wrap border-0" style="max-height: 420px">
+    <table class="table table-bordered table-sm">
+      <thead><tr><th>No</th><th>Permukaan</th><th>Fungsi</th><th>Jenis</th><th>Tingkat</th><th>Riwayat</th><th class="num">%</th><th class="num">Panjang</th><th class="num">Volume</th><th>Aktual</th><th>Prediksi</th><th>Hasil</th></tr></thead>
+      <tbody>
+      {% for s in d.sampel_uji %}
+        <tr>
+          <td>{{ loop.index }}</td><td>{{ s.jenis_permukaan }}</td><td>{{ s.fungsi_jalan }}</td><td>{{ s.jenis_kerusakan }}</td><td>{{ s.tingkat_kerusakan }}</td>
+          <td>{{ s.riwayat_penanganan }}</td><td class="num">{{ s.persentase_kerusakan|angka(1) }}</td><td class="num">{{ s.panjang_kerusakan|angka }}</td>
+          <td class="num">{{ s.volume_lalu_lintas|angka }}</td><td>{{ badge(s.aktual) }}</td><td>{{ badge(s.prediksi) }}</td>
+          <td>{% if s.aktual == s.prediksi %}<i class="bi bi-check-lg"></i> Benar{% else %}<span class="text-danger"><i class="bi bi-x-lg"></i> Salah</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="small text-muted mt-2">File model: <span class="mono">{{ m.path_file_model }}</span> &middot; Dilatih {{ m.tanggal_training|tgl(true) }}</p>
+{% endblock %}

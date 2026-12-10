@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge, prob_bars %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block breadcrumb %}<p class="page-sub">Ringkasan kondisi kerusakan dan prioritas penanganan jalan Kota Padang</p>{% endblock %}
+{% block content %}
+<div class="row g-3 mb-2">
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat stat-bar accent h-100"><i class="bi bi-signpost-split ico"></i><div class="label">Total Ruas</div><div class="value" data-count>{{ total_ruas|angka }}</div><div class="hint">ruas jalan terdata</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat stat-bar accent h-100"><i class="bi bi-cone-striped ico"></i><div class="label">Data Kerusakan</div><div class="value" data-count>{{ total_kerusakan|angka }}</div><div class="hint">{{ dist.Belum }} belum ada prioritas</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat stat-bar tinggi h-100"><i class="bi bi-exclamation-octagon ico"></i><div class="label">Prioritas Tinggi</div><div class="value" data-count>{{ dist.Tinggi }}</div><div class="hint">segera ditangani</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat stat-bar sedang h-100"><i class="bi bi-exclamation-triangle ico"></i><div class="label">Prioritas Sedang</div><div class="value" data-count>{{ dist.Sedang }}</div><div class="hint">rencana berikutnya</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat stat-bar rendah h-100"><i class="bi bi-check2-circle ico"></i><div class="label">Prioritas Rendah</div><div class="value" data-count>{{ dist.Rendah }}</div><div class="hint">pemeliharaan rutin</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat stat-feature h-100"><i class="bi bi-bullseye ico"></i><div class="label">Akurasi Model</div>
+    <div class="value">{{ model.accuracy|persen(1) if model else '-' }}</div><div class="hint text-truncate" title="{{ model.nama_model if model }}">{{ model.nama_model if model else 'belum ada model aktif' }}</div></div></div>
+</div>
+<p class="small text-muted mb-4"><i class="bi bi-info-circle me-1"></i>Prioritas memakai label aktual bila tersedia; data tanpa label memakai hasil prediksi terakhir.</p>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-4">
+    <div class="card h-100"><div class="card-header">Distribusi Prioritas</div>
+      <div class="card-body"><div class="chart-box"><canvas id="chartPie" aria-label="Grafik distribusi prioritas" role="img"></canvas></div></div></div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card h-100"><div class="card-header">Jumlah Data Kerusakan per Kecamatan</div>
+      <div class="card-body"><div class="chart-box"><canvas id="chartKec" aria-label="Grafik kerusakan per kecamatan" role="img"></canvas></div></div></div>
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="card"><div class="card-header">Data Kerusakan per Tahun Survei (2023&ndash;2026) menurut Prioritas</div>
+      <div class="card-body"><div class="chart-box"><canvas id="chartTahun" aria-label="Grafik per tahun survei" role="img"></canvas></div></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">10 Prediksi Terbaru
+    <a href="{{ url_for('laporan.hasil') }}" class="small fw-semibold text-decoration-none">Lihat semua <i class="bi bi-arrow-right"></i></a></div>
+  <div class="table-wrap border-0">
+    <table class="table table-bordered table-hover align-middle">
+      <thead><tr><th>Waktu</th><th>Ruas / Keterangan</th><th>Kecamatan</th><th>Hasil</th><th>Probabilitas (T/S/R)</th><th>Oleh</th></tr></thead>
+      <tbody>
+      {% for p in terbaru %}
+        <tr>
+          <td class="nowrap">{{ p.tanggal_prediksi|tgl(true) }}</td>
+          <td>{% if p.kode_ruas %}{{ p.kode_ruas }} <span class="small text-muted">{{ p.nama_ruas }}</span>{% else %}<span class="text-muted">Manual</span> {{ p.keterangan or '' }}{% endif %}</td>
+          <td>{{ p.kecamatan or '-' }}</td>
+          <td><a href="{{ url_for('prediksi.penjelasan', id_prediksi=p.id_prediksi) }}">{{ badge(p.prioritas_prediksi) }}</a></td>
+          <td>{{ prob_bars(p.probabilitas_tinggi, p.probabilitas_sedang, p.probabilitas_rendah) }}</td>
+          <td>{{ p.nama_user or '-' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-3">Belum ada prediksi.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  if (typeof Chart === 'undefined') return;
+  const col = SIPRIJA.colors;
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = '#6b6a75';
+  Chart.defaults.animation.duration = 700;
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.legend.labels.pointStyle = 'rectRounded';
+  Chart.defaults.plugins.legend.labels.padding = 16;
+  Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: '#120e33', padding: 10, cornerRadius: 8, boxPadding: 4,
+    titleFont: { weight: '700' }, displayColors: true });
+  const grid = { color: '#ecebe6', drawTicks: false };
+  const axisY = { beginAtZero: true, ticks: { precision: 0, padding: 8 }, grid: grid, border: { display: false } };
+  const axisX = { grid: { display: false }, border: { color: '#d3d2cb' }, ticks: { padding: 6 } };
+
+  const dist = {{ dist|tojson }};
+  const pieLabels = ['Tinggi', 'Sedang', 'Rendah'].concat(dist.Belum ? ['Belum ada'] : []);
+  const pieData = [dist.Tinggi, dist.Sedang, dist.Rendah].concat(dist.Belum ? [dist.Belum] : []);
+  const total = pieData.reduce((a, b) => a + b, 0);
+  const centerText = {
+    id: 'centerText',
+    afterDraw(c) {
+      const m = c.getDatasetMeta(0).data[0]; if (!m) return;
+      const ctx = c.ctx; ctx.save(); ctx.textAlign = 'center';
+      ctx.fillStyle = '#120e33'; ctx.font = '800 26px ' + Chart.defaults.font.family; ctx.fillText(total, m.x, m.y + 4);
+      ctx.fillStyle = '#6b6a75'; ctx.font = '600 11px ' + Chart.defaults.font.family; ctx.fillText('data', m.x, m.y + 22);
+      ctx.restore();
+    }
+  };
+  new Chart(document.getElementById('chartPie'), {
+    type: 'doughnut',
+    data: { labels: pieLabels, datasets: [{ data: pieData, backgroundColor: [col.Tinggi, col.Sedang, col.Rendah, col.Belum],
+      borderColor: '#fff', borderWidth: 3, hoverOffset: 6, borderRadius: 4 }] },
+    options: { maintainAspectRatio: false, cutout: '68%', layout: { padding: 6 },
+      plugins: { legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: (i) => ' ' + i.label + ': ' + i.raw + ' (' + (total ? (i.raw / total * 100).toFixed(1).replace('.', ',') : 0) + '%)' } } } },
+    plugins: [centerText]
+  });
+
+  const kec = {{ chart_kecamatan|tojson }};
+  new Chart(document.getElementById('chartKec'), {
+    type: 'bar',
+    data: { labels: kec.labels, datasets: [{ label: 'Data kerusakan', data: kec.data, backgroundColor: col.accent,
+      hoverBackgroundColor: col.yellow, borderRadius: 6, borderSkipped: false, maxBarThickness: 34 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: axisY, x: axisX } }
+  });
+
+  const th = {{ chart_tahun|tojson }};
+  const ds = ['Tinggi', 'Sedang', 'Rendah'].map((k) => ({ label: k, data: th.data[k], backgroundColor: col[k], borderRadius: 5, borderSkipped: false, maxBarThickness: 28 }));
+  if (th.data.Belum.some((v) => v > 0)) ds.push({ label: 'Belum ada', data: th.data.Belum, backgroundColor: col.Belum, borderRadius: 5, borderSkipped: false, maxBarThickness: 28 });
+  new Chart(document.getElementById('chartTahun'), {
+    type: 'bar',
+    data: { labels: th.tahun, datasets: ds },
+    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom' } }, scales: { y: axisY, x: axisX } }
+  });
+})();
+</script>
+{% endblock %}
